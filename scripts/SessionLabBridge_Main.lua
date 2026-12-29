@@ -220,11 +220,28 @@ end
 local function resultRow(row, width)
     local inner = width-20
     local value = fmt(row.value)
-    local color = row.tone=="damage" and "#F08491" or row.tone=="heal" and "#45CBA6" or "#F4F5F7"
-    local left = {label(row.label,inner-110,13)}
-    if row.detail and row.detail~="" then left[#left+1]=label(row.detail,inner-110,11,"#A0A6B2") end
+    local missed = row.tone=="miss"
+    local critical = row.tone=="critical"
+    local color = critical and "#FFD66B" or row.tone=="damage" and "#F08491" or row.tone=="heal" and "#45CBA6" or "#F4F5F7"
+    local textWidth = inner-110
+    local heading
+    if missed or critical then
+        local formula = tostring(row.label or ""):gsub(" \194\183 \208\159\209\128\208\190\208\188\208\176\209\133$", "")
+        local badgeText = critical and "\208\154\208\160\208\152\208\162!" or "\208\159\209\128\208\190\208\188\208\176\209\133"
+        local badgeColor = critical and "#FFD66B" or "#FFD791"
+        local badgeWidth, gap = 72, 6
+        heading = ui.Panel{width=textWidth,height="auto",flow="horizontal",hmargin=0,vmargin=0,hpad=0,vpad=0,
+            children={label(formula,textWidth-badgeWidth-gap,13),ui.Panel{width=gap,height=1},
+                ui.Panel{width=badgeWidth,height="auto",flow="vertical",hmargin=0,vmargin=0,hpad=0,vpad=0,
+                    classes={critical and "slbc-critical-tag" or "slbc-miss-tag"},
+                    children={label(badgeText,badgeWidth,critical and 14 or 11,badgeColor,"center")}}}}
+    else
+        heading = label(row.label,textWidth,13)
+    end
+    local left = {heading}
+    if row.detail and row.detail~="" then left[#left+1]=label(row.detail,textWidth,11,"#A0A6B2") end
     return surface({ui.Panel{width=inner,height="auto",flow="horizontal",hmargin=0,vmargin=0,hpad=0,vpad=0,
-        children={column(left,inner-110),ui.Panel{width=8,height=1},label(value,102,#value>=8 and 20 or #value>=6 and 24 or 30,color,"right")}}},width,"slbc-result")
+        children={column(left,textWidth),ui.Panel{width=8,height=1},label(value,102,#value>=8 and 20 or #value>=6 and 24 or 30,color,"right")}}},width,critical and "slbc-critical" or missed and "slbc-miss" or "slbc-result")
 end
 local function resultCard(ev)
     local inner = W-20
@@ -437,7 +454,8 @@ end
 
 if dock and ui then
     dock.Register{
-        name="SessionLab \194\183 \208\177\209\128\208\190\209\129\208\186\208\184",minWidth=350,maxWidth=440,vscroll=false,
+        name="SessionLab \194\183 \208\177\209\128\208\190\209\129\208\186\208\184",icon="f5e035fd-f702-47d0-afea-d702ce380ca3", -- d20
+        minWidth=350,maxWidth=440,vscroll=false,
         content=function()
             state.status=label("\208\156\208\190\209\129\209\130 \208\190\209\129\209\130\208\176\208\189\208\190\208\178\208\187\208\181\208\189",W,12,"#A0A6B2")
             local status=state.status
@@ -453,6 +471,10 @@ if dock and ui then
                 styles={
                     {selectors={"slbc-card"},priority=100,bgimage="panels/square.png",bgcolor="#1A1E26ff",borderWidth=1,borderColor="#303642ff",cornerRadius=9,hpad=0,vpad=0,hmargin=0},
                     {selectors={"slbc-result"},priority=100,bgimage="panels/square.png",bgcolor="#232833ff",cornerRadius=7,hpad=0,vpad=0,hmargin=0},
+                    {selectors={"slbc-miss"},priority=100,bgimage="panels/square.png",bgcolor="#2A261Fff",borderWidth=1,borderColor="#665334ff",cornerRadius=7,hpad=0,vpad=0,hmargin=0},
+                    {selectors={"slbc-miss-tag"},priority=100,bgimage="panels/square.png",bgcolor="#473823ff",cornerRadius=4,hpad=0,vpad=0,hmargin=0},
+                    {selectors={"slbc-critical"},priority=100,bgimage="panels/square.png",bgcolor="#3A2D16ff",borderWidth=2,borderColor="#F3C653ff",cornerRadius=7,hpad=0,vpad=0,hmargin=0},
+                    {selectors={"slbc-critical-tag"},priority=100,bgimage="panels/square.png",bgcolor="#614817ff",cornerRadius=4,hpad=0,vpad=0,hmargin=0},
                     {selectors={"slbc-tag"},priority=100,bgimage="panels/square.png",bgcolor="#232833ff",borderWidth=1,borderColor="#303642ff",cornerRadius=4,hpad=0,vpad=0,hmargin=0},
                     {selectors={"slbc-notice"},priority=100,bgimage="panels/square.png",bgcolor="#302A4Aff",cornerRadius=7,hpad=0,vpad=0,hmargin=0},
                     {selectors={"slbc-die"},priority=100,bgimage="panels/square.png",bgcolor="#232833ff",borderWidth=1,borderColor="#303642ff",cornerRadius=6,hpad=0,vpad=0,hmargin=0},

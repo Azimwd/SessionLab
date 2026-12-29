@@ -27,6 +27,7 @@ import {
 } from "../components/ui";
 import { gameInfo } from "./Casino";
 import type { Json } from "../api/client";
+import { GameSummary } from "../features/settings/Fields";
 const GameVisual = lazy(() => import("../components/GameVisual"));
 export default function Game() {
   const { game = "" } = useParams();
@@ -485,20 +486,9 @@ function GameScreen({ game }: { game: string }) {
               определяют опубликованные веса секторов.
             </p>
           )}
-          <div className="grid two">
-            <div>
-              <h4>Таблица выплат / конфигурация v{cfg.version}</h4>
-              <pre>{JSON.stringify(cfg.rules, null, 2)}</pre>
-            </div>
-            <div>
-              <h4>Вероятности и RTP</h4>
-              <pre>{JSON.stringify(cfg.math, null, 2)}</pre>
-              <p>
-                Математическое ожидание чистого результата на 1 ST = RTP − 1.
-                Для нескольких ставок вычисляется взвешенная сумма.
-              </p>
-            </div>
-          </div>
+          <h4>Выплаты и вероятности · версия {cfg.version}</h4>
+          <GameSummary game={game} rules={cfg.rules} math={cfg.math} />
+          <p>RTP — ожидаемая доля возврата на длинной дистанции, до округления. Чистый результат на 1 ST = RTP − 1.</p>
         </Card>
       ) : (
         <Card className="table-wrap">

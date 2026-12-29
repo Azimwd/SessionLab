@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Plus,
   Check,
@@ -30,9 +31,12 @@ import {
   Confirm,
 } from "../components/ui";
 import { gameInfo } from "./Casino";
+import { CampaignFields, CasinoFields, DataDetails, GameSummary, campaignDefaults, categoryNames, Group, NumberField, ParameterEditor, Toggle } from "../features/settings/Fields";
+import { PoolEditor } from "../features/settings/PoolEditor";
+import { localDateTime } from "../features/settings/dates";
 export default function DM() {
   const a = useApp();
-  const [tab, setTab] = useState("overview");
+  const [params, setParams] = useSearchParams();
   const tabs = [
     ["overview", "Обзор"],
     ["sessions", "Сессии"],
@@ -44,31 +48,34 @@ export default function DM() {
     ["pools", "Наборы"],
     ["audit", "Журнал"],
   ];
+  const tab = tabs.some(([id]) => id === params.get("panel")) ? params.get("panel")! : "overview";
+  const setTab = (panel: string) => setParams(previous => { const next = new URLSearchParams(previous); next.set("panel", panel); return next; });
   return (
-    <>
+    <div className="dm-workspace">
       <Header
-        eyebrow="DUNGEON MASTER / CONTROL ROOM"
-        title="Всё для вашей истории."
-        subtitle={`${a.campaign?.name} · Управляйте миром, оставляя место неожиданностям.`}
-        action={<Badge tone="green">Мастер кампании</Badge>}
+        title="Управление кампанией"
+        subtitle={`${a.campaign?.name} · Сессии, участники и правила за одним столом.`}
+        action={<div className="actions"><Link className="button secondary" to="/master/sheets">Листы группы</Link><Link className="button" to="/master">Открыть стол</Link></div>}
       />
-      <div className="tabs dm-tabs">
+      <nav className="tabs dm-tabs" aria-label="Разделы управления кампанией">
         {tabs.map(([id, l]) => (
           <button
             className={tab === id ? "active" : ""}
+            aria-current={tab === id ? "page" : undefined}
             key={id}
             onClick={() => setTab(id)}
           >
             {l}
           </button>
         ))}
-      </div>
+      </nav>
+      <div className="dm-panel" key={tab}>
       {tab === "overview" ? (
         <Overview />
       ) : tab === "sessions" ? (
         <Sessions />
       ) : tab === "effects" || tab === "quests" ? (
-        <Content kind={tab} />
+        <Content key={tab} kind={tab} />
       ) : tab === "casino" ? (
         <CasinoSettings />
       ) : tab === "members" ? (
@@ -80,7 +87,8 @@ export default function DM() {
       ) : (
         <Journal />
       )}
-    </>
+      </div>
+    </div>
   );
 }
 function Overview() {
@@ -439,7 +447,7 @@ function Sessions() {
               e.preventDefault();
               const f = Object.fromEntries(new FormData(e.currentTarget));
               try {
-                const settings = JSON.parse(String(f.settings));
+                const settings = edit.settings || {};
                 action.mutate(
                   {
                     path: edit.id
@@ -457,7 +465,7 @@ function Sessions() {
                   { onSuccess: () => setEdit(null) },
                 );
               } catch {
-                a.notify("Проверьте JSON настроек");
+                a.notify("Проверьте дату и настройки сессии");
               }
             }}
           >
@@ -473,19 +481,10 @@ function Sessions() {
               <input
                 name="date"
                 type="datetime-local"
-                defaultValue={edit.date?.slice(0, 16)}
+                defaultValue={localDateTime(edit.date)}
               />
             </Field>
-            <Field
-              label="Настройки сессии (переопределяют кампанию)"
-              hint='Например: {"effect_limit":1,"quest_limit":2,"casino_enabled":true}'
-            >
-              <textarea
-                name="settings"
-                className="code"
-                defaultValue={JSON.stringify(edit.settings || {}, null, 2)}
-              />
-            </Field>
+            <CampaignFields value={edit.settings || {}} inherited={a.campaign?.settings || campaignDefaults} onChange={settings => setEdit({ ...edit, settings })} />
             <Button disabled={action.isPending}>Сохранить</Button>
           </form>
         </Modal>
@@ -577,6 +576,8 @@ function Content({ kind }: { kind: string }) {
         <div className="search">
           <Search size={17} />
           <input
+            type="search"
+            aria-label="Поиск по библиотеке"
             placeholder="Найти в библиотеке…"
             value={search}
             onChange={(e) => {
@@ -587,10 +588,10 @@ function Content({ kind }: { kind: string }) {
         </div>
         <Button variant="secondary" onClick={() => exportFile("json")}>
           <Download size={16} />
-          JSON
+          Скачать JSON
         </Button>
         <Button variant="secondary" onClick={() => exportFile("csv")}>
-          CSV
+          Скачать CSV
         </Button>
         <Button variant="secondary" onClick={() => setImp(true)}>
           <Upload size={16} />
@@ -633,7 +634,7 @@ function Content({ kind }: { kind: string }) {
                         : "Стандартная библиотека"}
                     </small>
                   </td>
-                  <td>{r.category}</td>
+                  <td>{categoryNames[r.category] || r.category}</td>
                   <td>{r.weight ?? `${r.reward} ST`}</td>
                   <td>
                     <Badge>
@@ -698,9 +699,8 @@ function Content({ kind }: { kind: string }) {
             onSubmit={(e) => {
               e.preventDefault();
               try {
-                const payload = JSON.parse(
-                  String(new FormData(e.currentTarget).get("json")),
-                );
+                const payload = { ...edit };
+                for (const key of ["id", "campaign", "code", "created_at", "updated_at"]) delete payload[key];
                 action.mutate(
                   {
                     path: edit.id
@@ -712,23 +712,15 @@ function Content({ kind }: { kind: string }) {
                   { onSuccess: () => setEdit(null) },
                 );
               } catch {
-                a.notify("Некорректный JSON");
+                a.notify("Проверьте поля карточки");
               }
             }}
           >
             <p>
-              Все поля доступны для редактирования. Поле secret видит только
-              мастер. Статистику ранее выданных карточек изменения не
+              Секрет доступен только мастеру. Статистику ранее выданных карточек изменения не
               затрагивают.
             </p>
-            <Field label="Определение контента">
-              <textarea
-                name="json"
-                className="code editor"
-                defaultValue={JSON.stringify(edit, null, 2)}
-                required
-              />
-            </Field>
+            <ContentFields kind={kind} value={edit} onChange={setEdit} />
             <Button disabled={action.isPending}>Сохранить</Button>
           </form>
         </Modal>
@@ -755,15 +747,15 @@ function Content({ kind }: { kind: string }) {
       {imp && (
         <Modal title="Импорт контента" onClose={() => setImp(false)}>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               try {
-                const format = String(f.get("format"));
-                const content =
-                  format === "json"
-                    ? JSON.parse(String(f.get("content")))
-                    : f.get("content");
+                const file = f.get("file") as File;
+                if (!file?.size || file.size > 2000000) { a.notify("Выберите файл размером до 2 МБ"); return; }
+                const format = file.name.toLowerCase().endsWith(".csv") ? "csv" : "json";
+                const text = await file.text();
+                const content = format === "json" ? JSON.parse(text) : text;
                 action.mutate(
                   {
                     path: `/dm/${kind}/import/?campaign=${a.cid}`,
@@ -772,18 +764,12 @@ function Content({ kind }: { kind: string }) {
                   { onSuccess: () => setImp(false) },
                 );
               } catch {
-                a.notify("Некорректный JSON");
+                a.notify("Не удалось прочитать файл. Выберите экспортированный файл JSON или CSV.");
               }
             }}
           >
-            <Field label="Формат">
-              <select name="format">
-                <option>json</option>
-                <option>csv</option>
-              </select>
-            </Field>
-            <Field label="Содержимое экспортированного файла">
-              <textarea name="content" className="code editor" required />
+            <Field label="Файл с карточками" hint="Выберите экспорт JSON или CSV размером до 2 МБ. Повторный импорт обновляет существующие карточки.">
+              <input name="file" type="file" accept=".json,.csv,application/json,text/csv" required />
             </Field>
             <Button disabled={action.isPending}>Импортировать</Button>
           </form>
@@ -799,6 +785,8 @@ function CasinoSettings() {
   const action = useAction(
     "Правила обновлены. Открытые раунды сохраняют прежнюю версию.",
   );
+  if (data.isPending) return <Loading />;
+  if (data.error) return <ErrorBox error={data.error} retry={() => data.refetch()} />;
   return (
     <>
       <div className="grid two">
@@ -837,13 +825,13 @@ function CasinoSettings() {
                       min_bet: Number(f.get("min")),
                       max_bet: Number(f.get("max")),
                       enabled: f.get("enabled") === "on",
-                      rules: JSON.parse(String(f.get("rules"))),
+                      rules: edit.rules,
                     },
                   },
                   { onSuccess: () => setEdit(null) },
                 );
               } catch {
-                a.notify("Некорректный JSON правил");
+                a.notify("Проверьте лимиты ставок и выплаты");
               }
             }}
           >
@@ -876,15 +864,8 @@ function CasinoSettings() {
                 />
               </Field>
             </div>
-            <Field label="Правила и выплаты (gross, со ставкой)">
-              <textarea
-                name="rules"
-                className="code editor"
-                defaultValue={JSON.stringify(edit.rules, null, 2)}
-              />
-            </Field>
-            <h4>Текущая математика</h4>
-            <pre>{JSON.stringify(edit.math, null, 2)}</pre>
+            <CasinoFields game={edit.game} value={edit.rules} onChange={rules => setEdit({ ...edit, rules })} />
+            <details className="settings-reference"><summary>Сохранённые выплаты и вероятности · версия {edit.version}</summary><p>Таблица показывает действующую версию. Новые значения пересчитаются сервером после сохранения.</p><GameSummary game={edit.game} rules={data.data?.find(g => g.game === edit.game)?.rules || {}} math={edit.math} /></details>
             <Button disabled={action.isPending}>Сохранить новую версию</Button>
           </form>
         </Modal>
@@ -1050,9 +1031,10 @@ function Members() {
 function Settings() {
   const a = useApp();
   const action = useAction("Настройки кампании сохранены");
+  const [settings, setSettings] = useState<Json>(a.campaign?.settings || campaignDefaults);
   return (
     <><Card>
-      <h2>Правила вашего пространства</h2>
+      <h2>Настройки кампании</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1064,11 +1046,11 @@ function Settings() {
               body: {
                 name: f.get("name"),
                 description: f.get("description"),
-                settings: JSON.parse(String(f.get("settings"))),
+                settings,
               },
             });
           } catch {
-            a.notify("Некорректный JSON");
+            a.notify("Проверьте поля настроек");
           }
         }}
       >
@@ -1083,16 +1065,7 @@ function Settings() {
         <Field label="Описание">
           <textarea name="description" defaultValue={a.campaign?.description} />
         </Field>
-        <Field
-          label="Настройки"
-          hint="initial_balance применяется только к новым кошелькам. Веса категорий автоматически нормализуются; доступны 5e-2014, 5e-2024 и custom."
-        >
-          <textarea
-            name="settings"
-            className="code editor"
-            defaultValue={JSON.stringify(a.campaign?.settings, null, 2)}
-          />
-        </Field>
+        <CampaignFields value={settings} onChange={setSettings} />
         <Button disabled={action.isPending}>Сохранить настройки</Button>
       </form>
     </Card><DMHubIntegration/></>
@@ -1134,6 +1107,8 @@ function Pools() {
   const data = useData<Json[]>(`/dm/pools/?campaign=${a.cid}`);
   const action = useAction("Набор сохранён");
   const [edit, setEdit] = useState<Json | null>(null);
+  if (data.isPending) return <Loading />;
+  if (data.error) return <ErrorBox error={data.error} retry={() => data.refetch()} />;
   return (
     <>
       <div className="section-title">
@@ -1164,36 +1139,10 @@ function Pools() {
           </Card>
         ))}
       </div>
+      {!data.data?.length && <Empty title="Соберите свою колоду" text="Добавьте эффекты в набор и настройте их вес. Пока наборов нет, используется общая библиотека." />}
       {edit && (
-        <Modal title="Набор эффектов" onClose={() => setEdit(null)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              try {
-                const body = JSON.parse(
-                  String(new FormData(e.currentTarget).get("json")),
-                );
-                action.mutate(
-                  { path: `/dm/pools/?campaign=${a.cid}`, body },
-                  { onSuccess: () => setEdit(null) },
-                );
-              } catch {
-                a.notify("Проверьте JSON");
-              }
-            }}
-          >
-            <Field
-              label="Определение набора"
-              hint='entries: [{"effect_id":1,"weight":100}]'
-            >
-              <textarea
-                name="json"
-                className="code editor"
-                defaultValue={JSON.stringify(edit, null, 2)}
-              />
-            </Field>
-            <Button disabled={action.isPending}>Сохранить</Button>
-          </form>
+        <Modal title="Набор эффектов" onClose={() => setEdit(null)} wide>
+          <PoolEditor value={edit} onChange={setEdit} busy={action.isPending} onSave={() => action.mutate({ path: `/dm/pools/?campaign=${a.cid}`, body: edit }, { onSuccess: () => setEdit(null) })} />
         </Modal>
       )}
     </>
@@ -1235,7 +1184,7 @@ function Journal({ initial = "audit" }: { initial?: string }) {
                 #{row.id} · {row.action || row.game || row.kind} ·{" "}
                 {new Date(row.created_at).toLocaleString("ru-RU")}
               </summary>
-              <pre>{JSON.stringify(row, null, 2)}</pre>
+              <DataDetails value={row} />
             </details>
           ))}
           {!data.data?.count && <Empty title="Журнал пока пуст" />}
@@ -1248,4 +1197,35 @@ function Journal({ initial = "audit" }: { initial?: string }) {
       )}
     </>
   );
+}
+
+export function ContentFields({ kind, value, onChange }: { kind: string; value: Json; onChange: (value: Json) => void }) {
+  const effect = kind === "effects";
+  const set = (key: string, next: unknown) => onChange({ ...value, [key]: next });
+  const text = (key: string, label: string, maxLength?: number, multiline = false, required = false) => <Field label={label}>{multiline ? <textarea value={value[key] || ""} onChange={e => set(key, e.target.value)} required={required} maxLength={maxLength} rows={3} /> : <input value={value[key] || ""} onChange={e => set(key, e.target.value)} required={required} maxLength={maxLength} />}</Field>;
+  return <>
+    <Group title="Карточка">
+      {value.archived && <div className="settings-reference"><p>Карточка в архиве и не участвует в выдаче. Восстановление вступит в силу после сохранения.</p><Button type="button" variant="secondary" onClick={() => onChange({ ...value, archived: false, active: true })}>Восстановить карточку</Button></div>}
+      {text("title", "Название", 160, false, true)}
+      {effect && text("summary", "Краткое описание", 300)}
+      {text("description", "Полное описание", undefined, true, true)}
+      <div className="form-grid"><Field label="Категория">{effect ? <select value={value.category} onChange={e => set("category", e.target.value)}>{Object.entries(categoryNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select> : <input required maxLength={80} value={value.category} onChange={e => set("category", e.target.value)} />}</Field>
+      {effect ? <Field label="Редкость"><select value={value.rarity} onChange={e => set("rarity", e.target.value)}>{Object.entries({ common: "Обычная", uncommon: "Необычная", rare: "Редкая", epic: "Эпическая", special: "Особая" }).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field> : <Field label="Сложность"><input required maxLength={20} list="quest-difficulties" value={value.difficulty} onChange={e => set("difficulty", e.target.value)} /><datalist id="quest-difficulties"><option value="easy">Легко</option><option value="normal">Обычно</option><option value="hard">Сложно</option></datalist></Field>}</div>
+      <Toggle label="Доступно для выдачи" checked={value.active} onChange={v => set("active", v)} />
+      {effect ? <Toggle label="Авторский эффект (homebrew)" checked={value.homebrew} onChange={v => set("homebrew", v)} /> : <NumberField label="Награда, ST" value={value.reward} max={32767} step={1} onChange={v => set("reward", v)} />}
+    </Group>
+    {effect && <>
+      <Group title="Применение и механика">
+        <div className="form-grid"><NumberField label="Вес при выдаче" value={value.weight} max={2147483647} step={1} onChange={v => set("weight", v)} /><NumberField label="Количество применений" value={value.use_limit} min={1} max={32767} step={1} onChange={v => set("use_limit", v)} /></div>
+        {text("duration", "Длительность", 80)}{text("activation", "Условие активации", undefined, true)}{text("mechanic", "Описание механики", undefined, true)}
+        <Toggle label="Для применения нужно одобрение мастера" checked={value.requires_approval} onChange={v => set("requires_approval", v)} />
+        <Field label="Тип механики"><select value={value.mechanic_type} onChange={e => set("mechanic_type", e.target.value)}><option value="narrative">Сюжетный эффект</option><option value="choice3">Выбор из трёх карточек</option>{!["narrative", "choice3"].includes(value.mechanic_type) && <option value={value.mechanic_type}>Текущая механика: {value.mechanic_type}</option>}</select></Field>
+        {text("secret", "Секрет для мастера", undefined, true)}
+      </Group>
+      <details className="settings-reference"><summary>Оформление и дополнительные параметры</summary>
+        <div className="form-grid"><Field label="Цвет карточки"><input type="color" value={value.color || "#695cf5"} onChange={e => set("color", e.target.value)} /></Field>{text("icon", "Значок", 40)}{text("animation", "Анимация", 40)}</div>
+        <ParameterEditor value={value.parameters || {}} onChange={v => set("parameters", v)} />
+      </details>
+    </>}
+  </>;
 }

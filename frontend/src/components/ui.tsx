@@ -46,7 +46,6 @@ export function Badge({
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 export function Header({
-  eyebrow,
   title,
   subtitle,
   action,
@@ -59,7 +58,6 @@ export function Header({
   return (
     <header className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow || "YOUR NEXT CHAPTER"}</div>
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>
@@ -113,7 +111,7 @@ export function ErrorBox({
         {error instanceof Error ? error.message : "Не удалось загрузить данные"}
       </span>
       {retry && (
-        <Button variant="ghost" onClick={retry}>
+        <Button type="button" variant="ghost" onClick={retry}>
           Повторить
         </Button>
       )}
@@ -254,6 +252,7 @@ export function Pagination({
   return (
     <div className="pagination">
       <Button
+        type="button"
         variant="secondary"
         disabled={page === 1}
         onClick={() => setPage(page - 1)}
@@ -264,6 +263,7 @@ export function Pagination({
         {page} / {Math.ceil(count / 30)}
       </span>
       <Button
+        type="button"
         variant="secondary"
         disabled={page * 30 >= count}
         onClick={() => setPage(page + 1)}

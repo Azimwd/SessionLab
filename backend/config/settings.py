@@ -146,6 +146,10 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Server-authoritative campaign tools. Unsafe requests require CSRF. Game mutations require Idempotency-Key. All responses use {data,error}.",
     "VERSION": "1.0.0",
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "CharacterKindEnum": [("player", "Player"), ("npc", "NPC")],
+        "AbilityKindEnum": [("attack", "Attack"), ("spell", "Spell")],
+    },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
         "lab.api.schema.envelope_hook",

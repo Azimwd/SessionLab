@@ -14,6 +14,13 @@ afterEach(() => {
   clearCsrf();
 });
 describe("UI behavior", () => {
+  it("retries a failed load inside a form without submitting it", () => {
+    const retry = vi.fn(), submit = vi.fn();
+    render(<form onSubmit={e => { e.preventDefault(); submit(); }}><ErrorBox error={new Error("Не удалось загрузить карточки")} retry={retry} /></form>);
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(submit).not.toHaveBeenCalled();
+  });
   it("blocks pending button", () => {
     const click = vi.fn();
     render(

@@ -86,8 +86,22 @@ assert(find(panel,'Провал: 52 / Успех: 26'),'Older backend still gets
 local oldCount, oldMessages = #state.cards, messages
 Commands.slbridge('restart')
 request.success({data={events={{id=86,card_of=85,actor='Mage',title='Legacy',text='Updated',
- card={rows={{label='Применённый урон · 2',value=14,tone='damage'}},damage_resolved=true}}},cursor=86}})
+ card={rows={{label='1d20+5 · 1 · Промах',value=17,detail='[12, 10] · +5',tone='miss'},
+             {label='Применённый урон · 2',value=14,tone='damage'}},damage_resolved=true}}},cursor=86}})
 assert(#state.cards==oldCount and messages==oldMessages and state.cursor=='86')
 assert(find(panel,'Применённый урон · 2') and not find(panel,'Провал: 52 / Успех: 26'))
+assert(find(panel,'1d20+5 · 1').color=='#F4F5F7' and not find(panel,'1d20+5 · 1 · Промах'))
+assert(find(panel,'Промах').color=='#FFD791')
+assert(find(panel,'17').color=='#F4F5F7' and find(panel,'[12, 10] · +5'))
+assert(find(panel,'14').color=='#F08491')
+check(panel)
+Commands.slbridge('restart')
+request.success({data={events={{id=87,card_of=85,actor='Mage',title='Critical',text='Updated',
+ card={rows={{label='1d20+9 · 1',value=29,detail='[20, 8] · +9',tone='critical'},
+             {label='Применённый урон · 1',value=25,tone='damage'}},damage_resolved=true}}},cursor=87}})
+assert(#state.cards==oldCount and messages==oldMessages)
+assert(find(panel,'КРИТ!').color=='#FFD66B' and find(panel,'29').color=='#FFD66B')
+assert(find(panel,'25').color=='#F08491' and find(panel,'[20, 8] · +9'))
+check(panel)
 Commands.slbridge('stop')
 print('PASS: compact card bounds, full description toggle, save outcomes, legacy fallback, stable empty polling, connect/stop, lifecycle')

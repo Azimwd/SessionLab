@@ -131,6 +131,8 @@ def test_bridge_updates_attack_card_with_per_hit_damage(world):
         assert '[11, 11]' in miss['detail']
         assert not any(row['label'].endswith(' · 1') for row in card['rows'])
         assert 'промах' in updates[-1]['summary'] and 'результат 7' not in updates[-1]['summary']
+        assert result['Бросок основного урона · 2']['value'] == 7
+        assert 'Основной урон · 2' not in result
         assert result['Удар Суда · 2']['value'] == 4
         assert result['Печать · 2']['value'] == 3
         assert result['Применённый урон · 2']['value'] == 14
@@ -138,6 +140,57 @@ def test_bridge_updates_attack_card_with_per_hit_damage(world):
         assert result['Бросок основного урона · 3']['value'] == 7
         assert 'Печать · 3' not in result and result['Всего применено урона']['value'] == 21
         assert not any(name in str(card) for name in ('hp_before', 'hp_after', 'armor_class'))
+
+
+@pytest.mark.parametrize('resolution,chosen,mode,missed,expected', [
+    ('attack', 20, 'normal', False, 'critical'),
+    ('attack', 20, 'advantage', False, 'critical'),
+    ('attack', 8, 'disadvantage', False, 'roll'),
+    ('attack', 19, 'normal', False, 'roll'),
+    ('attack', 20, 'normal', True, 'miss'),
+    ('check', 20, 'normal', False, 'roll'),
+])
+def test_attack_card_highlights_only_critical_attacks(resolution, chosen, mode, missed, expected):
+    from types import SimpleNamespace
+    from lab.api.dmhub_cards import result_card
+
+    part = {'roll': {'formula': '1d20+9', 'chosen': chosen, 'values': [20, 8],
+                     'mode': mode, 'modifier': 9, 'total': chosen + 9},
+            'damage': {'formula': '1d8', 'total': 7}}
+    event = SimpleNamespace(kind='ability', visibility='public', created_at=None,
+                            payload={'resolution': resolution, **part})
+    outcomes = {0: {'hit': False, 'final_damage': 0}} if missed else None
+    for payload in (event.payload, {'resolution': resolution, 'parts': [part, part]}):
+        event.payload = payload
+        rows = result_card(event, outcomes)['rows']
+        assert rows[0]['tone'] == expected
+        assert rows[0]['value'] == chosen + 9
+        assert '[20, 8]' in rows[0]['detail']
+        if not missed:
+            assert rows[1]['tone'] == 'damage' and rows[1]['value'] == 7
+
+
+def test_attack_card_preserves_damage_increase_and_defense():
+    from types import SimpleNamespace
+    from lab.api.dmhub_cards import result_card
+
+    event = SimpleNamespace(kind='ability', visibility='public', created_at=None,
+                            payload={'resolution': 'attack', 'damage': {'total': 10}})
+    increase = {'name': 'Повышение основного урона', 'base_damage': 3, 'final_damage': 3}
+    base = {'name': 'Основной урон', 'base_damage': 10, 'defense': 'normal', 'final_damage': 10}
+    resolution = {'hit': True, 'components': [base, increase], 'final_damage': 13}
+    rows = result_card(event, {0: resolution})['rows']
+    assert [(row['label'], row['value']) for row in rows] == [
+        ('Бросок основного урона', 10), ('Повышение основного урона', 3), ('Применённый урон', 13),
+    ]
+    base.update(defense='resistance', final_damage=5)
+    resolution['final_damage'] = 8
+    rows = result_card(event, {0: resolution})['rows']
+    assert [(row['label'], row['value']) for row in rows] == [
+        ('Бросок основного урона', 10), ('Основной урон', 5),
+        ('Повышение основного урона', 3), ('Применённый урон', 8),
+    ]
+    assert 'сопротивление' in rows[1]['detail']
 
 
 @pytest.mark.parametrize('count', [1, 2])

@@ -43,7 +43,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ["id", "email", "first_name", "theme", "reduced_motion", "account_role", "avatar_url"]
         read_only_fields = ["account_role", "avatar_url"]
 
-    def get_avatar_url(self, obj):
+    def get_avatar_url(self, obj) -> str | None:
         return f"/api/auth/me/avatar/?v={obj.avatar_updated_at.timestamp()}" if obj.avatar_updated_at else None
 
     def validate_theme(self, v):
@@ -72,7 +72,8 @@ class CampaignSerializer(serializers.ModelSerializer):
         return "dm" if is_dm(obj, self.context["request"].user) else "player"
 
     def validate_settings(self, v):
-        return {**default_settings(), **validate_settings(v)}
+        current = self.instance.settings if self.instance else {}
+        return {**default_settings(), **current, **validate_settings(v)}
 
     def to_representation(self, obj):
         data = super().to_representation(obj)
@@ -103,7 +104,7 @@ class CharacterSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["campaign", "owner"]
 
-    def get_avatar_url(self, obj):
+    def get_avatar_url(self, obj) -> str | None:
         if obj.avatar_updated_at:
             return f"/api/characters/{obj.pk}/avatar/?campaign={obj.campaign_id}&v={obj.avatar_updated_at.timestamp()}"
         return None

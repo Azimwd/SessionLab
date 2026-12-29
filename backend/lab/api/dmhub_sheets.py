@@ -164,7 +164,7 @@ class SheetBridge(APIView):
     authentication_classes = [PersonalKeyAuthentication]
     permission_classes = [AllowAny]
 
-    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @extend_schema(operation_id='dmhub_sheets_list', responses=OpenApiTypes.OBJECT)
     def get(self, request):
         access = access_for(request)
         chars = Character.objects.filter(campaign=access.campaign, active=True, scene_copy__isnull=True)
@@ -189,7 +189,7 @@ class SheetBridgeDetail(APIView):
     authentication_classes = [PersonalKeyAuthentication]
     permission_classes = [AllowAny]
 
-    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @extend_schema(operation_id='dmhub_sheets_detail', responses=OpenApiTypes.OBJECT)
     def get(self, request, pk):
         access = access_for(request)
         char = controlled_character(access.campaign, access.user, pk)

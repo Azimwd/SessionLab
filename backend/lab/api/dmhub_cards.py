@@ -93,6 +93,7 @@ def result_card(event, resolutions=None):
         missed = resolution is not None and resolution['hit'] is False
         roll = part.get('roll')
         if roll:
+            critical = attack and roll.get('chosen') == 20 and not missed
             details = _detail(roll)
             if i == 1:
                 names = [_text(effect['name'], 80) for effect in part.get('effects', [])
@@ -102,7 +103,8 @@ def result_card(event, resolutions=None):
                     details += f' · {", ".join(names)}: {reason}'
             label = _text(roll.get('formula') or ('Бросок' if event.kind == 'roll' else 'Атака'), 100) + suffix
             card['rows'].append({'label': label + (' · Промах' if missed else ''),
-                                 'value': roll.get('total', '?'), 'detail': details, 'tone': 'miss' if missed else 'roll'})
+                                 'value': roll.get('total', '?'), 'detail': details,
+                                 'tone': 'miss' if missed else 'critical' if critical else 'roll'})
         if missed:
             continue
         damage = part.get('damage')

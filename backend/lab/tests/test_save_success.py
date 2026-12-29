@@ -1,6 +1,7 @@
 from unittest.mock import patch
 import pytest
 from lab.models import CharacterAbility, SceneTarget
+from lab.api.scene import target_sheet
 from .test_api import world, client, post, scoped
 from .test_scene import targets
 
@@ -28,8 +29,8 @@ def test_custom_save_success_rule_is_saved_and_snapshotted(world,choice,success)
         'source_event':result['id'],'targets':[t['id'] for t in ts],
         'outcomes':{str(ts[0]['id']):{'save_outcome':'success'},str(ts[1]['id']):{'save_outcome':'failure'}}})
     assert applied.status_code==200,applied.content
-    assert SceneTarget.objects.get(pk=ts[0]['id']).hp_current==40-success
-    assert SceneTarget.objects.get(pk=ts[1]['id']).hp_current==25
+    assert target_sheet(SceneTarget.objects.get(pk=ts[0]['id'])).hp_current==40-success
+    assert target_sheet(SceneTarget.objects.get(pk=ts[1]['id'])).hp_current==25
 
 
 def test_save_success_rejects_unknown_values(world):

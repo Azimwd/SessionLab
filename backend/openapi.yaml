@@ -364,7 +364,20 @@ paths:
       - SessionCookie: []
       responses:
         '200':
-          description: No response body
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
       parameters: []
     post:
       operationId: auth_me_avatar_create
@@ -622,6 +635,37 @@ paths:
                   error:
                     nullable: true
           description: ''
+    delete:
+      operationId: campaigns_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this campaign.
+        required: true
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - campaigns
+      security:
+      - SessionCookie: []
+      responses:
+        '204':
+          description: No response body
   /api/campaigns/{id}/members/:
     get:
       operationId: campaigns_members_retrieve
@@ -1695,7 +1739,20 @@ paths:
       - SessionCookie: []
       responses:
         '200':
-          description: No response body
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          description: ''
     post:
       operationId: characters_avatar_create
       parameters:
@@ -3496,6 +3553,894 @@ paths:
                   error:
                     nullable: true
           description: ''
+  /api/integrations/dmhub/catalog/:
+    get:
+      operationId: integrations_dmhub_catalog_retrieve
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+  /api/integrations/dmhub/dice/:
+    post:
+      operationId: integrations_dmhub_dice_create
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+  /api/integrations/dmhub/dice/events/:
+    get:
+      operationId: integrations_dmhub_dice_events_retrieve
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+  /api/integrations/dmhub/room/:
+    get:
+      operationId: integrations_dmhub_room_retrieve
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+  /api/integrations/dmhub/room/commands/:
+    post:
+      operationId: integrations_dmhub_room_commands_create
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+  /api/integrations/dmhub/scene/:
+    get:
+      operationId: integrations_dmhub_scene_retrieve
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+  /api/integrations/dmhub/scene/commands/:
+    post:
+      operationId: integrations_dmhub_scene_commands_create
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+  /api/integrations/dmhub/sheet-access/:
+    get:
+      operationId: integrations_dmhub_sheet_access_retrieve
+      tags:
+      - integrations
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+    post:
+      operationId: integrations_dmhub_sheet_access_create
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+  /api/integrations/dmhub/sheets/:
+    get:
+      operationId: dmhub_sheets_list
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+  /api/integrations/dmhub/sheets/{id}/:
+    get:
+      operationId: dmhub_sheets_detail
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/abilities/:
+    post:
+      operationId: integrations_dmhub_sheets_abilities_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbilityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AbilityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AbilityRequest'
+        required: true
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ability'
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/abilities/{ability_pk}/edit/:
+    post:
+      operationId: integrations_dmhub_sheets_abilities_edit_create
+      parameters:
+      - in: path
+        name: ability_pk
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ability'
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/abilities/{ability_pk}/use/:
+    post:
+      operationId: integrations_dmhub_sheets_abilities_use_create
+      parameters:
+      - in: path
+        name: ability_pk
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/catalog-add/:
+    post:
+      operationId: integrations_dmhub_sheets_catalog_add_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ability'
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/conditions/:
+    post:
+      operationId: integrations_dmhub_sheets_conditions_create
+      description: Apply an explicit user's delta to the latest row, not a stale full
+        snapshot.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Sheet'
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/edit/:
+    post:
+      operationId: integrations_dmhub_sheets_edit_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Sheet'
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/resources/:
+    post:
+      operationId: integrations_dmhub_sheets_resources_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/sheets/{id}/roll/:
+    post:
+      operationId: integrations_dmhub_sheets_roll_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+  /api/integrations/dmhub/token-scene/:
+    get:
+      operationId: integrations_dmhub_token_scene_retrieve
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+    post:
+      operationId: integrations_dmhub_token_scene_create
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
   /api/quest-assignments/{id}/submit/:
     post:
       operationId: quest_assignments_submit_create
@@ -3886,6 +4831,324 @@ paths:
           maxLength: 100
         description: Reuse the same key and payload after network failure; a different
           payload is rejected.
+  /api/scene/damage/:
+    get:
+      operationId: scene_damage_retrieve
+      tags:
+      - scene
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    oneOf:
+                    - type: array
+                      items:
+                        type: object
+                    - type: object
+                      properties:
+                        results:
+                          type: array
+                          items:
+                            type: object
+                        next_cursor:
+                          type: integer
+                          nullable: true
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+    post:
+      operationId: scene_damage_create
+      tags:
+      - scene
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+  /api/scene/damage/{id}/resolve/:
+    post:
+      operationId: scene_damage_resolve_create
+      description: Compatibility for already-created pending requests; not a review
+        queue.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - scene
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+  /api/scene/targets/:
+    get:
+      operationId: scene_targets_retrieve
+      tags:
+      - scene
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+    post:
+      operationId: scene_targets_create
+      tags:
+      - scene
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+  /api/scene/targets/{id}/:
+    patch:
+      operationId: scene_targets_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
+      tags:
+      - scene
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
   /api/schema/:
     get:
       operationId: schema_retrieve
@@ -4442,7 +5705,7 @@ paths:
           description: ''
   /api/spells/catalog/:
     get:
-      operationId: spells_catalog_retrieve
+      operationId: spells_catalog_list
       tags:
       - spells
       security:
@@ -4472,7 +5735,7 @@ paths:
         description: Campaign ID, membership checked server-side.
   /api/spells/catalog/{id}/:
     get:
-      operationId: spells_catalog_retrieve_2
+      operationId: spells_catalog_detail
       parameters:
       - in: path
         name: id
@@ -4564,6 +5827,10 @@ components:
         id:
           type: integer
           readOnly: true
+        map_targeting:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         rules_verified:
           type: boolean
           nullable: true
@@ -4586,7 +5853,7 @@ components:
           type: integer
           readOnly: true
         kind:
-          $ref: '#/components/schemas/KindCf9Enum'
+          $ref: '#/components/schemas/AbilityKindEnum'
         name:
           type: string
           maxLength: 100
@@ -4595,6 +5862,8 @@ components:
         ability:
           type: string
           maxLength: 3
+        use_spell_ability:
+          type: boolean
         proficient:
           type: boolean
         bonus:
@@ -4627,6 +5896,8 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        roll_modes: {}
+        attack_effects: {}
         upcast_count:
           type: integer
           maximum: 9223372036854775807
@@ -4637,12 +5908,15 @@ components:
         save_ability:
           type: string
           maxLength: 3
+        save_success:
+          $ref: '#/components/schemas/SaveSuccessEnum'
         casting_time:
           type: string
           maxLength: 255
         range:
           type: string
           maxLength: 80
+        map_settings: {}
         duration:
           type: string
           maxLength: 80
@@ -4662,6 +5936,7 @@ components:
       - character
       - id
       - kind
+      - map_targeting
       - name
       - rules_deferred
       - rules_fixed_dc
@@ -4669,11 +5944,19 @@ components:
       - rules_recurring
       - rules_verified
       - version
+    AbilityKindEnum:
+      enum:
+      - attack
+      - spell
+      type: string
+      description: |-
+        * `attack` - Attack
+        * `spell` - Spell
     AbilityRequest:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/KindCf9Enum'
+          $ref: '#/components/schemas/AbilityKindEnum'
         name:
           type: string
           minLength: 1
@@ -4684,6 +5967,8 @@ components:
           type: string
           minLength: 1
           maxLength: 3
+        use_spell_ability:
+          type: boolean
         proficient:
           type: boolean
         bonus:
@@ -4716,6 +6001,8 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        roll_modes: {}
+        attack_effects: {}
         upcast_count:
           type: integer
           maximum: 9223372036854775807
@@ -4727,6 +6014,8 @@ components:
           type: string
           minLength: 1
           maxLength: 3
+        save_success:
+          $ref: '#/components/schemas/SaveSuccessEnum'
         casting_time:
           type: string
           minLength: 1
@@ -4734,6 +6023,7 @@ components:
         range:
           type: string
           maxLength: 80
+        map_settings: {}
         duration:
           type: string
           maxLength: 80
@@ -4875,6 +6165,7 @@ components:
           type: string
         avatar_url:
           type: string
+          nullable: true
           readOnly: true
         active:
           type: boolean
@@ -5189,7 +6480,10 @@ components:
         visibility:
           type: string
           maxLength: 10
-        payload: {}
+        payload:
+          type: object
+          additionalProperties: {}
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -5197,20 +6491,16 @@ components:
         actor_name:
           type: string
           readOnly: true
+        actor:
+          type: integer
       required:
+      - actor
       - actor_name
       - created_at
       - id
       - kind
+      - payload
       - session
-    KindCf9Enum:
-      enum:
-      - attack
-      - spell
-      type: string
-      description: |-
-        * `attack` - Attack
-        * `spell` - Spell
     PaginatedCampaignList:
       type: object
       required:
@@ -5357,7 +6647,7 @@ components:
           minimum: 1
           description: Current server version; stale values return HTTP 409.
         kind:
-          $ref: '#/components/schemas/KindCf9Enum'
+          $ref: '#/components/schemas/AbilityKindEnum'
         name:
           type: string
           minLength: 1
@@ -5368,6 +6658,8 @@ components:
           type: string
           minLength: 1
           maxLength: 3
+        use_spell_ability:
+          type: boolean
         proficient:
           type: boolean
         bonus:
@@ -5400,6 +6692,8 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        roll_modes: {}
+        attack_effects: {}
         upcast_count:
           type: integer
           maximum: 9223372036854775807
@@ -5411,6 +6705,8 @@ components:
           type: string
           minLength: 1
           maxLength: 3
+        save_success:
+          $ref: '#/components/schemas/SaveSuccessEnum'
         casting_time:
           type: string
           minLength: 1
@@ -5418,6 +6714,7 @@ components:
         range:
           type: string
           maxLength: 80
+        map_settings: {}
         duration:
           type: string
           maxLength: 80
@@ -5862,6 +7159,18 @@ components:
       - id
       - session
       - updated_at
+    SaveSuccessEnum:
+      enum:
+      - rules
+      - none
+      - half
+      - full
+      type: string
+      description: |-
+        * `rules` - По правилам каталога
+        * `none` - Нет урона
+        * `half` - Половина урона
+        * `full` - Полный урон
     Session:
       type: object
       properties:
@@ -5969,6 +7278,9 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        combat_turn:
+          type: integer
+          readOnly: true
         inventory:
           type: string
         notes:
@@ -5980,6 +7292,7 @@ components:
           readOnly: true
       required:
       - character
+      - combat_turn
       - computed
       - id
       - version
@@ -6047,6 +7360,7 @@ components:
           readOnly: true
         avatar_url:
           type: string
+          nullable: true
           readOnly: true
       required:
       - account_role
@@ -6062,6 +7376,11 @@ components:
         * `dm` - Master
         * `player` - Player
   securitySchemes:
+    DMHubPersonalKey:
+      type: http
+      scheme: bearer
+      description: Personal DMHub sheet key. Campaign and permissions are bound to
+        the key. Not the public chat-bridge key.
     SessionCookie:
       type: apiKey
       in: cookie

@@ -1,5 +1,7 @@
 """Scene combatants and player-resolved damage from immutable server roll snapshots."""
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -145,6 +147,7 @@ def create_scene_targets(s, source, count, base, protection):
 
 
 class SceneTargets(APIView):
+    @extend_schema(responses=OpenApiTypes.OBJECT)
     def get(self, request):
         c = campaign_for(request)
         dm = is_dm(c, request.user) and request.query_params.get('view') != 'player'
@@ -155,6 +158,7 @@ class SceneTargets(APIView):
         return Response({'session': s.pk if s else None, 'targets': [target_data(t, dm) for t in targets],
                          'damage_types': DAMAGE_TYPES})
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         c = campaign_for(request, dm=True)
         return mutate(request, c.id, lambda c: create_targets(c, request.user, request.data), dm=True)
@@ -217,6 +221,7 @@ def update_target(c, user, pk, data):
 
 
 class SceneTargetDetail(APIView):
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def patch(self, request, pk):
         c = campaign_for(request, dm=True)
         return mutate(request, c.id, lambda c: update_target(c, request.user, pk, request.data), dm=True)
@@ -416,6 +421,10 @@ def submit_damage_part(c, user, data):
 
 
 class DamageRequests(APIView):
+    @extend_schema(responses={200: {'oneOf': [
+        {'type': 'array', 'items': {'type': 'object'}},
+        {'type': 'object', 'properties': {'results': {'type': 'array', 'items': {'type': 'object'}}, 'next_cursor': {'type': 'integer', 'nullable': True}}},
+    ]}})
     def get(self, request):
         c = campaign_for(request)
         dm = is_dm(c, request.user) and request.query_params.get('view') != 'player'
@@ -443,6 +452,7 @@ class DamageRequests(APIView):
         # Preserve the array contract for older clients.
         return Response([application_data(r, dm) for r in rows[:100]])
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {'type': 'array', 'items': {'type': 'object'}}})
     def post(self, request):
         c = campaign_for(request)
         return mutate(request, c.id, lambda c: submit_damage(c, request.user, request.data))
@@ -450,6 +460,7 @@ class DamageRequests(APIView):
 
 class ResolveDamage(APIView):
     """Compatibility for already-created pending requests; not a review queue."""
+    @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request, pk):
         c = campaign_for(request)
         def op(c):

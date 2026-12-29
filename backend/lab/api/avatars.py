@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
 from rest_framework import serializers
 
 from lab.models import Character
@@ -16,6 +17,7 @@ from .serializers import UserSerializer, CharacterSerializer
 
 
 AvatarUpload = inline_serializer('AvatarUpload', fields={'image': serializers.FileField()})
+AvatarResponse = {(200, mime): OpenApiTypes.BINARY for mime in ('image/png', 'image/jpeg', 'image/webp')}
 
 
 def image_bytes(request):
@@ -46,6 +48,7 @@ def serve_avatar(obj):
 class ProfileAvatar(APIView):
     parser_classes = [MultiPartParser]
 
+    @extend_schema(responses=AvatarResponse)
     def get(self, request):
         return serve_avatar(request.user)
 
@@ -57,6 +60,7 @@ class ProfileAvatar(APIView):
         user.save(update_fields=['avatar_image', 'avatar_mime', 'avatar_updated_at'])
         return Response(UserSerializer(user).data)
 
+    @extend_schema(request=None, responses=UserSerializer)
     def delete(self, request):
         user = request.user
         user.avatar_image, user.avatar_mime, user.avatar_updated_at = None, '', None
@@ -67,6 +71,7 @@ class ProfileAvatar(APIView):
 class CharacterAvatar(APIView):
     parser_classes = [MultiPartParser]
 
+    @extend_schema(responses=AvatarResponse)
     def get(self, request, pk):
         campaign = campaign_for(request)
         char = get_object_or_404(Character, pk=pk, campaign=campaign, active=True)
@@ -86,6 +91,7 @@ class CharacterAvatar(APIView):
         char.save(update_fields=['avatar_image', 'avatar_mime', 'avatar_updated_at', 'updated_at'])
         return Response(CharacterSerializer(char).data)
 
+    @extend_schema(request=None, responses=CharacterSerializer)
     def delete(self, request, pk):
         campaign = campaign_for(request)
         char = own_character(request, campaign, pk, is_dm(campaign, request.user))

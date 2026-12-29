@@ -410,13 +410,13 @@ def spell_catalog_data(params):
 
 
 class SpellCatalogView(APIView):
-    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @extend_schema(operation_id='spells_catalog_list', responses=OpenApiTypes.OBJECT)
     def get(self, request):
         campaign_for(request)
         return Response(spell_catalog_data(request.query_params))
 
 class SpellCatalogDetail(APIView):
-    @extend_schema(responses=OpenApiTypes.OBJECT)
+    @extend_schema(operation_id='spells_catalog_detail', responses=OpenApiTypes.OBJECT)
     def get(self, request, pk):
         campaign_for(request)
         entry = get_object_or_404(SpellCatalogEntry, pk=pk, active=True)
