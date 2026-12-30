@@ -244,8 +244,12 @@ editorUI=function(w)
   for _,a in ipairs(attrs) do local k=a[1] rows[#rows+1]=numeric(a[2],v.abilities[k],inner,function(t) v.abilities[k]=t end) end
  elseif e.kind=="resources" then
   for _,f in ipairs({{"armor_class","Класс доспеха"},{"hp_max","Максимальные хиты"},{"hp_current","Текущие хиты"},{"hp_temp","Временные хиты"},{"speed","Скорость"},{"initiative_bonus","Бонус инициативы"},{"death_successes","Успехи спасбросков от смерти"},{"death_failures","Провалы спасбросков от смерти"}}) do
-   local k=f[1] rows[#rows+1]=numeric(f[2],v[k],inner,function(t) v[k]=t end)
+   local k=f[1]
+   if not v.hp_hidden or k=="armor_class" or k=="speed" or k=="initiative_bonus" then
+    rows[#rows+1]=numeric(f[2],v[k],inner,function(t) v[k]=t end)
+   end
   end
+  if v.hp_hidden then rows[#rows+1]=label("ХП скрыты владельцем персонажа",inner,14,"#A0A6B2") end
   rows[#rows+1]=field("Бонус мастерства (пусто = по уровню)",v.proficiency_override or "",inner,function(t) if t=="" then v.proficiency_override=nil else v.proficiency_override=tonumber(t) or t end end)
   rows[#rows+1]=flag("Автоматический бонус мастерства",v.proficiency_override==nil,inner,function(t) if t then v.proficiency_override=nil else v.proficiency_override=S.data.sheet.computed.proficiency end end)
  elseif e.kind=="magic" then

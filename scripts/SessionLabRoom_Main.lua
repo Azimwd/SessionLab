@@ -179,7 +179,8 @@ local function tableUI()
     local char=c
     local content={label(c.kind=="npc" and "\208\159\208\149\208\160\208\161\208\158\208\157\208\144\208\150 \208\156\208\144\208\161\208\162\208\149\208\160\208\144" or "\208\159\208\149\208\160\208\161\208\158\208\157\208\144\208\150 \208\152\208\147\208\160\208\158\208\154\208\144",C,10,"#858D9F"),label(c.name,C,21),label((c.character_class or "").." \194\183 \208\163\209\128\208\190\208\178\208\181\208\189\209\140 "..fmt(c.level),C,13,"#A0A6B2")}
     local stats={}
-    if c.hp_current~=nil then stats[#stats+1]="\208\165\208\159 "..fmt(c.hp_current).."/"..fmt(c.hp_max)..(c.hp_temp and c.hp_temp>0 and " +"..fmt(c.hp_temp) or "") end
+    if c.hp_hidden then stats[#stats+1]="\208\165\208\159 \209\129\208\186\209\128\209\139\209\130\209\139 \208\178\208\187\208\176\208\180\208\181\208\187\209\140\209\134\208\181\208\188"
+    elseif c.hp_current~=nil then stats[#stats+1]="\208\165\208\159 "..fmt(c.hp_current).."/"..fmt(c.hp_max)..(c.hp_temp and c.hp_temp>0 and " +"..fmt(c.hp_temp) or "") end
     stats[#stats+1]="\208\154\208\148 "..fmt(c.armor_class) stats[#stats+1]="\208\161\208\186\208\190\209\128\208\190\209\129\209\130\209\140 "..fmt(c.speed) stats[#stats+1]="\208\152\208\189\208\184\209\134. "..fmt(c.initiative)
     content[#content+1]=label(table.concat(stats,"    \194\183    "),C,15,"#B3A9FF")
     local scores={}
@@ -241,6 +242,15 @@ refreshScene=function()
   local hash=fingerprint(d)
   if S.scene and S.scene.session~=d.session then S.sceneEdit=nil S.damageSource=nil resetDamage() end
   S.scene=d
+  if S.sceneEdit and S.sceneEdit.target then
+   for _,t in ipairs(d.targets or {}) do
+    if t.id==S.sceneEdit.target.id and t.hp_hidden and not S.sceneEdit.target.hp_hidden then
+     S.sceneEdit.target=t
+     S.draft.sceneHP=nil S.draft.sceneMax=nil S.draft.sceneTemp=nil
+     draw()
+    end
+   end
+  end
   if hash~=S.sceneHash then S.sceneHash=hash if not S.sceneEdit then draw() end end
  end,function(err) S.sceneReading=false S.scene=nil S.sceneHash=nil status(errorText(err)) draw() end)
 end
@@ -277,8 +287,10 @@ local function sceneEditorUI()
  local e=S.sceneEdit local t=e.target
  local rows={label(t and "\208\157\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\184: "..t.name or "\208\148\208\190\208\177\208\176\208\178\208\184\209\130\209\140: "..e.source.name,W,20,"#B3A9FF"),input("sceneName",W,"\208\152\208\188\209\143 \209\131\209\135\208\176\209\129\209\130\208\189\208\184\208\186\208\176")}
  if t then
+  if t.hp_hidden then rows[#rows+1]=label("\208\165\208\159 \209\129\208\186\209\128\209\139\209\130\209\139 \208\178\208\187\208\176\208\180\208\181\208\187\209\140\209\134\208\181\208\188 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176",W,14,"#A0A6B2") else
   rows[#rows+1]=label("\208\162\208\181\208\186\209\131\209\137\208\184\208\181 / \208\188\208\176\208\186\209\129\208\184\208\188\208\176\208\187\209\140\208\189\209\139\208\181 / \208\178\209\128\208\181\208\188\208\181\208\189\208\189\209\139\208\181 \208\165\208\159",W,13,"#A0A6B2")
   rows[#rows+1]=row({input("sceneHP",180,"\208\165\208\159"),gap(),input("sceneMax",180,"\208\156\208\176\208\186\209\129\208\184\208\188\209\131\208\188"),gap(),input("sceneTemp",184,"\208\146\209\128\208\181\208\188\208\181\208\189\208\189\209\139\208\181 \208\165\208\159")})
+  end
   rows[#rows+1]=button(e.visible and "\208\146\208\184\208\180\208\181\208\189 \208\184\208\179\209\128\208\190\208\186\208\176\208\188" or "\208\161\208\186\209\128\209\139\209\130 \208\190\209\130 \208\184\208\179\209\128\208\190\208\186\208\190\208\178",W,function() e.visible=not e.visible draw() end)
   rows[#rows+1]=button(e.targetable and "\208\156\208\190\208\182\208\189\208\190 \208\178\209\139\208\177\208\184\209\128\208\176\209\130\209\140 \209\134\208\181\208\187\209\140\209\142" or "\208\157\208\181\208\187\209\140\208\183\209\143 \208\178\209\139\208\177\208\184\209\128\208\176\209\130\209\140 \209\134\208\181\208\187\209\140\209\142",W,function() e.targetable=not e.targetable draw() end)
   if t.linked_sheet or t.sheet_character then rows[#rows+1]=label("\208\165\208\159 \209\129\208\178\209\143\208\183\208\176\208\189\209\139 \209\129 \208\187\208\184\209\129\209\130\208\190\208\188",W,13,"#A0A6B2") end
@@ -292,10 +304,12 @@ local function sceneEditorUI()
   local name=S.draft.sceneName
   if not name or not name:match("%S") then status("\208\146\208\178\208\181\208\180\208\184\209\130\208\181 \208\184\208\188\209\143 \209\131\209\135\208\176\209\129\209\130\208\189\208\184\208\186\208\176") return end
   if t then
+   local body={command="update",target=t.id,version=t.version,name=name,visible=e.visible,targetable=e.targetable,defenses=e.defenses}
+   if not t.hp_hidden then
    local hp,max,temp=tonumber(S.draft.sceneHP),tonumber(S.draft.sceneMax),tonumber(S.draft.sceneTemp)
    if not hp or not max or not temp or hp%1~=0 or max%1~=0 or temp%1~=0 or hp<0 or max<1 or hp>max or max>1000000 or temp<0 or temp>1000000 then status("\208\159\209\128\208\190\208\178\208\181\209\128\209\140\209\130\208\181 \208\165\208\159: \209\134\208\181\208\187\209\139\208\181 \209\135\208\184\209\129\208\187\208\176, \209\130\208\181\208\186\209\131\209\137\208\184\208\181 \208\189\208\181 \208\177\208\190\208\187\209\140\209\136\208\181 \208\188\208\176\208\186\209\129\208\184\208\188\208\176\208\187\209\140\208\189\209\139\209\133") return end
-   local body={command="update",target=t.id,version=t.version,name=name,visible=e.visible,targetable=e.targetable,defenses=e.defenses}
    body.hp_current=hp body.hp_max=max body.hp_temp=temp
+   end
    sendScene(body)
   else
    local count=e.source.kind=="player" and 1 or tonumber(S.draft.sceneCount)
@@ -324,7 +338,7 @@ local function sceneUI()
  local function appendTarget(t, copies)
   local content={label(copies and "\208\155\208\152\208\161\208\162 \208\173\208\154\208\151\208\149\208\156\208\159\208\155\208\175\208\160\208\144" or t.linked_sheet and "\208\155\208\152\208\161\208\162 \208\152\208\147\208\160\208\158\208\154\208\144" or "\208\163\208\167\208\144\208\161\208\162\208\157\208\152\208\154 \208\161\208\166\208\149\208\157\208\171",C,10,"#858D9F"),label(t.name,C,21)}
   if d.master_view then
-   content[#content+1]=label("\208\165\208\159 "..fmt(t.hp_current).." / "..fmt(t.hp_max).."    + "..fmt(t.hp_temp).." \208\178\209\128\208\181\208\188\208\181\208\189\208\189\209\139\209\133",C,19,"#B3A9FF")
+   content[#content+1]=label(t.hp_hidden and "\208\165\208\159 \209\129\208\186\209\128\209\139\209\130\209\139 \208\178\208\187\208\176\208\180\208\181\208\187\209\140\209\134\208\181\208\188" or "\208\165\208\159 "..fmt(t.hp_current).." / "..fmt(t.hp_max).."    + "..fmt(t.hp_temp).." \208\178\209\128\208\181\208\188\208\181\208\189\208\189\209\139\209\133",C,19,"#B3A9FF")
    content[#content+1]=label((t.visible and "\208\146\208\184\208\180\208\181\208\189 \208\184\208\179\209\128\208\190\208\186\208\176\208\188" or "\208\161\208\186\209\128\209\139\209\130 \208\190\209\130 \208\184\208\179\209\128\208\190\208\186\208\190\208\178").." \194\183 "..(t.targetable and "\208\148\208\190\209\129\209\130\209\131\208\191\208\181\208\189 \208\186\208\176\208\186 \209\134\208\181\208\187\209\140" or "\208\157\208\181\208\187\209\140\208\183\209\143 \208\178\209\139\208\177\209\128\208\176\209\130\209\140 \209\134\208\181\208\187\209\140\209\142"),C,12,"#A0A6B2")
    if copies then
     content[#content+1]=button("\208\158\209\130\208\186\209\128\209\139\209\130\209\140 \208\187\208\184\209\129\209\130",C,function()

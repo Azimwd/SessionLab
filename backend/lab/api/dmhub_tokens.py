@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from lab.models import Character, CharacterAbility, DamageApplication, DMHubTokenBinding, InitiativeTracker, SceneTarget
 from lab.services.dice import d20
+from lab.services.health import health_hidden
 from lab.services.map_actions import map_targeting
 from lab.services.sheets import active_session, computed, controlled_character, event, use_ability
 
@@ -42,8 +43,11 @@ def token_row(target, user, master, game):
     char = target.sheet_character
     if target.uses_sheet and (master or char.kind == 'player' and char.owner_id == user.pk):
         sheet = target_sheet(target)
-        data.update(sheet=char.pk, hp_current=sheet.hp_current, hp_max=sheet.hp_max,
-                    hp_temp=sheet.hp_temp, armor_class=sheet.armor_class)
+        data.update(sheet=char.pk, armor_class=sheet.armor_class)
+        if health_hidden(sheet, user):
+            data['hp_hidden'] = True
+        else:
+            data.update(hp_current=sheet.hp_current, hp_max=sheet.hp_max, hp_temp=sheet.hp_temp)
     return data
 
 
@@ -399,7 +403,7 @@ def resolve_action(campaign, user, ability, level, targets, master, game, *, leg
         roll.payload['token_targets'] = summaries
         roll.payload['map_resolved'] = resolved
     roll.save(update_fields=['payload'])
-    result = {'event': EventSerializer(roll).data}
+    result = {'event': EventSerializer(roll, context={'user': user}).data}
     if legacy:
         result['target'] = token_row(single, user, master, game)
     return result

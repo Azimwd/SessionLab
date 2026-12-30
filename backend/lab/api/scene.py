@@ -9,6 +9,7 @@ from lab.models import Character, CharacterSheet, SceneTarget, DamageApplication
 from lab.services.sheets import active_session, sheet_for, event
 from lab.services.scene_instances import clone_scene_npc, retire_scene_npc
 from lab.services.dice import d20
+from lab.services.health import health_hidden, redact_health
 from .common import campaign_for, is_dm, mutate
 from .sheets import require_version
 
@@ -58,14 +59,18 @@ def hp(target):
     return target.hp_current, target.hp_max, target.hp_temp
 
 
-def target_data(t, dm=False):
+def target_data(t, dm=False, user=None):
     # Deliberately no source sheet id, HP, defenses, or inferred health for players.
     result = {'id': t.id, 'name': t.name, 'targetable': t.targetable, 'version': t.version}
     if dm:
-        current, maximum, temporary = hp(t)
         result.update(source=t.source_id, visible=t.visible, active=t.active, linked_sheet=t.linked_sheet,
-                      hp_current=current, hp_max=maximum, hp_temp=temporary, defenses=t.defenses,
+                      defenses=t.defenses,
                       conditions=target_sheet(t).conditions if t.uses_sheet else t.conditions)
+        if t.uses_sheet and health_hidden(target_sheet(t), user):
+            result['hp_hidden'] = True
+        else:
+            current, maximum, temporary = hp(t)
+            result.update(hp_current=current, hp_max=maximum, hp_temp=temporary)
         if t.uses_sheet and t.source.kind == 'npc':
             char = t.sheet_character
             result.update(scene_number=t.scene_number, sheet_character={
@@ -90,7 +95,7 @@ def part_for(source, index):
     return part
 
 
-def application_data(row, dm=False):
+def application_data(row, dm=False, user=None):
     result = {'id': row.id, 'target': row.target_id, 'target_name': row.target.name,
               'source_event': row.source_event_id, 'label': row.source_event.payload.get('label', ''),
               'requester_name': row.requester.first_name or row.requester.email,
@@ -100,7 +105,9 @@ def application_data(row, dm=False):
         key = damage_key(row.source_event.payload.get('damage_type'))
         result.update(effective_defense=None if effect_kind(row.source_event)=='healing' else row.target.defenses.get(key, row.target.defenses.get('all', 'normal')),
                       recognized_damage_type=key in DAMAGE_TYPES, part=part, damage_type=row.source_event.payload.get('damage_type', ''),
-                      target_detail=target_data(row.target, True), resolution=row.resolution)
+                      target_detail=target_data(row.target, True, user), resolution=row.resolution)
+        if row.target.uses_sheet and health_hidden(target_sheet(row.target), user):
+            result['resolution'] = redact_health(result['resolution'])
     return result
 
 
@@ -110,7 +117,7 @@ def create_targets(c, user, data):
     count = integer(data.get('count', 1), 'Количество', 1, 20)
     targets = create_scene_targets(s, source, count, str(data.get('name') or source.name).strip(),
                                    defenses(data.get('defenses', {})))
-    return {'targets': [target_data(t, True) for t in targets]}
+    return {'targets': [target_data(t, True, user) for t in targets]}
 
 
 def create_scene_targets(s, source, count, base, protection):
@@ -155,7 +162,7 @@ class SceneTargets(APIView):
         targets = SceneTarget.objects.filter(session=s, active=True).select_related('source__sheet', 'instance__sheet').order_by('source_id', 'scene_number', 'id') if s else []
         if not dm and s:
             targets = targets.filter(visible=True)
-        return Response({'session': s.pk if s else None, 'targets': [target_data(t, dm) for t in targets],
+        return Response({'session': s.pk if s else None, 'targets': [target_data(t, dm, request.user) for t in targets],
                          'damage_types': DAMAGE_TYPES})
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
@@ -199,6 +206,8 @@ def update_target(c, user, pk, data):
         else:
             t.conditions = values
     if any(k in data for k in ('hp_current', 'hp_max', 'hp_temp')):
+        if t.uses_sheet and health_hidden(target_sheet(t), user):
+            raise PermissionDenied('ХП скрыты владельцем персонажа')
         old, maximum, temp = hp(t)
         maximum = integer(data.get('hp_max', maximum), 'Максимум ХП', 1)
         current = integer(data.get('hp_current', old), 'ХП', 0, maximum)
@@ -217,7 +226,7 @@ def update_target(c, user, pk, data):
             t.active = False
     t.version += 1
     t.save()
-    return target_data(t, True)
+    return target_data(t, True, user)
 
 
 class SceneTargetDetail(APIView):
@@ -416,7 +425,7 @@ def submit_damage_part(c, user, data):
             row.requester = user
             row.target = t
         apply_damage(row, c, user, outcomes.get(str(t.id), {}))
-        result.append(application_data(row, dm))
+        result.append(application_data(row, dm, user))
     return result
 
 
@@ -447,10 +456,10 @@ class DamageRequests(APIView):
             page = list(rows[:size+1])
             has_next = len(page) > size
             page = page[:size]
-            return Response({'results': [application_data(r, dm) for r in page],
+            return Response({'results': [application_data(r, dm, request.user) for r in page],
                              'next_cursor': page[-1].id if has_next else None})
         # Preserve the array contract for older clients.
-        return Response([application_data(r, dm) for r in rows[:100]])
+        return Response([application_data(r, dm, request.user) for r in rows[:100]])
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {'type': 'array', 'items': {'type': 'object'}}})
     def post(self, request):
@@ -486,5 +495,5 @@ class ResolveDamage(APIView):
                 apply_damage(row, c, request.user, payload, privileged=dm)
             else:
                 raise ValidationError('Выберите apply или reject')
-            return application_data(row, dm)
+            return application_data(row, dm, request.user)
         return mutate(request, c.id, op)

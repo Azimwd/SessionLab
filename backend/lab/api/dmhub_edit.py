@@ -29,7 +29,7 @@ class SheetBridgeEdit(PersonalSheetAPI):
             require_version(sheet, data)
             if data.pop('auto_proficiency', False) is True:
                 data['proficiency_override'] = None
-            form = SheetSerializer(sheet, data=data, partial=True)
+            form = SheetSerializer(sheet, data=data, partial=True, context={'user': user})
             form.is_valid(raise_exception=True)
             form.save(version=sheet.version + 1)
             sheet_changed(campaign, user, char, 'Лист обновлён из DMHub')
@@ -58,7 +58,7 @@ class SheetBridgeConditions(PersonalSheetAPI):
             sheet = sheet_for(char)
             conditions = [v for v in sheet.conditions if v not in changes['remove']]
             conditions += [v for v in CONDITIONS if v in changes['add'] and v not in conditions]
-            form = SheetSerializer(sheet, data={'conditions': conditions}, partial=True)
+            form = SheetSerializer(sheet, data={'conditions': conditions}, partial=True, context={'user': user})
             form.is_valid(raise_exception=True)
             if conditions != sheet.conditions:
                 form.save(version=sheet.version + 1)

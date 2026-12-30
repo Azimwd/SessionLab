@@ -80,7 +80,8 @@ def mutate(request, campaign_id, operation, dm=False):
         if record:
             if record.fingerprint != fingerprint:
                 raise ValidationError("Этот ключ уже использован для другого запроса")
-            return Response(record.response)
+            from lab.services.health import redact_replayed_health
+            return Response(redact_replayed_health(record.response, campaign, request.user))
         data = operation(campaign)
         data = json.loads(json.dumps(data, cls=DjangoJSONEncoder))
         IdempotencyRecord.objects.create(

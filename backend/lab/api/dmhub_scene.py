@@ -24,7 +24,7 @@ class NativeScene(PersonalSheetAPI):
             rows = SceneTarget.objects.filter(session=session, active=True).select_related('source__sheet', 'instance__sheet').order_by('source_id', 'scene_number', 'id')
             if not dm:
                 rows = rows.filter(visible=True)
-            targets = [target_data(t, dm) for t in rows]
+            targets = [target_data(t, dm, user) for t in rows]
             events = RoomEvent.objects.filter(campaign=c, session=session, kind='ability').order_by('-id')
             if not dm:
                 events = events.filter(actor=user)
@@ -53,7 +53,7 @@ class NativeScene(PersonalSheetAPI):
                 'target__source__sheet', 'target__instance__sheet', 'source_event', 'requester').order_by('-id')
             if not dm:
                 history = history.filter(requester=user, target__visible=True)
-            applications = [application_data(r, dm) for r in history[:100]]
+            applications = [application_data(r, dm, user) for r in history[:100]]
         return Response({'session': session.pk if session else None, 'master_view': dm,
                          'targets': targets, 'sources': sources, 'applications': applications,
                          'damage_types': DAMAGE_TYPES}, headers={'Cache-Control': 'no-store'})

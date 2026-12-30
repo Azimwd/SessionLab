@@ -33,6 +33,7 @@ from lab.services.sheets import (
     event,
 )
 from lab.services.dice import d20
+from lab.services.health import health_hidden
 
 from .common import campaign_for, is_dm, mutate
 from .sheets import EventSerializer, require_version
@@ -149,6 +150,11 @@ def room_data(c, user, dm):
                 **details,
             }
         )
+        if health_hidden(sh, user):
+            row = (npcs if char.kind == 'npc' else party)[-1]
+            for key in ('hp_current', 'hp_max', 'hp_temp'):
+                row.pop(key, None)
+            row['hp_hidden'] = True
     if not dm:
         for row in party + npcs:
             if row['owner'] != user.id or row['kind'] == 'npc':
@@ -248,7 +254,7 @@ class RoomEvents(APIView):
     def get(self, request):
         c = campaign_for(request)
         qs = (
-            RoomEvent.objects.filter(campaign=c).select_related("actor", "character").order_by("-id")
+            RoomEvent.objects.filter(campaign=c).select_related("actor", "character__sheet").order_by("-id")
         )
         if request.query_params.get("session"):
             try:

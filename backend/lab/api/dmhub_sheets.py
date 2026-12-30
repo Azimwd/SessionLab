@@ -147,7 +147,8 @@ def response_for(request, access, operation):
         if record:
             if record.fingerprint != fingerprint:
                 raise ValidationError('Этот ключ уже использован для другого запроса')
-            return Response(record.response)
+            from lab.services.health import redact_replayed_health
+            return Response(redact_replayed_health(record.response, campaign, access.user))
         data = json.loads(json.dumps(operation(campaign, access.user), cls=DjangoJSONEncoder))
         IdempotencyRecord.objects.create(
             campaign=campaign, user=access.user, key=key,
@@ -197,13 +198,13 @@ class SheetBridgeDetail(APIView):
             'character': {'id': char.pk, 'name': char.name,
                           'class': char.character_class, 'level': char.level,
                           'species': char.species, 'kind': char.kind},
-            'sheet': SheetSerializer(sheet_for(char)).data,
+            'sheet': SheetSerializer(sheet_for(char), context={'user': access.user}).data,
             'actions': AbilitySerializer(
                 char.actions.filter(active=True).select_related('catalog_entry').order_by(
                     'kind', 'level', 'name'
                 ), many=True,
             ).data,
-        })
+        }, headers={'Cache-Control': 'no-store'})
 
 
 class SheetBridgeRoll(APIView):
@@ -218,7 +219,7 @@ class SheetBridgeRoll(APIView):
         data = {k: request.data[k] for k in ('kind', 'key', 'mode', 'formula') if k in request.data}
         data.update(character=pk, visibility='public')
         return response_for(request, access, lambda c, u: EventSerializer(
-            perform_roll(c, u, data)
+            perform_roll(c, u, data), context={'user': u}
         ).data)
 
 
@@ -237,7 +238,7 @@ class SheetBridgeUse(APIView):
             data['slot_level'] = bridge_integer(data['slot_level'], 'slot_level')
         data['visibility'] = 'public'
         return response_for(request, access, lambda c, u: EventSerializer(
-            use_ability(c, u, ability.pk, data)
+            use_ability(c, u, ability.pk, data), context={'user': u}
         ).data)
 
 
@@ -283,6 +284,6 @@ class SheetBridgeResource(APIView):
                               'temporary': 'Временные хиты', 'restore_slots': 'Восстановлены ячейки', 'next_turn':'Начат новый ход вне инициативы'}[action],
                     'amount': amount, 'hp_current': sheet.hp_current, 'hp_max': sheet.hp_max,
                 })
-            return SheetSerializer(sheet).data
+            return SheetSerializer(sheet, context={'user': user}).data
 
         return response_for(request, access, change)

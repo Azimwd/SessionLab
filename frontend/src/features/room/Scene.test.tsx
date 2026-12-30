@@ -45,6 +45,20 @@ it('master can add several NPC instances with type-specific resistance',()=>{
  fireEvent.click(screen.getByText('Добавить в сцену'));
  expect(mocks.mutate.mock.calls[0][0].body).toEqual({source:3,count:3,defenses:{fire:'resistance'}});
 });
+it('hides private health in the master card and editor without sending replacement values',()=>{
+ mocks.master=true;mocks.targets=[{id:1,name:'Мира',targetable:true,visible:true,hp_hidden:true,version:2,defenses:{},conditions:[]}];
+ render(<Scene characters={[]}/>);
+ expect(screen.getByText('ХП скрыты владельцем')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Настроить'}));
+ expect(screen.queryByLabelText('Текущие ХП')).not.toBeInTheDocument();
+ fireEvent.change(screen.getByLabelText('Имя цели'),{target:{value:'Мира в плаще'}});
+ fireEvent.click(screen.getByRole('button',{name:'Сохранить'}));
+ const body=mocks.mutate.mock.calls[0][0].body;
+ expect(body).toMatchObject({version:2,name:'Мира в плаще'});
+ expect(body).not.toHaveProperty('hp_current');
+ expect(body).not.toHaveProperty('hp_max');
+ expect(body).not.toHaveProperty('hp_temp');
+});
 it('per-spell advantage is sent to the cast callback before rolling',()=>{
  mocks.master=true;const onUse=vi.fn();
  const spell={id:1,name:'Луч',kind:'spell',resolution:'attack',level:0,ability:'int',proficient:true,bonus:0,dice:'1d4',damage_type:'cold'};

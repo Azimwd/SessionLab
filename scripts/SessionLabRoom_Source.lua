@@ -178,7 +178,8 @@ local function tableUI()
     local char=c
     local content={label(c.kind=="npc" and "ПЕРСОНАЖ МАСТЕРА" or "ПЕРСОНАЖ ИГРОКА",C,10,"#858D9F"),label(c.name,C,21),label((c.character_class or "").." · Уровень "..fmt(c.level),C,13,"#A0A6B2")}
     local stats={}
-    if c.hp_current~=nil then stats[#stats+1]="ХП "..fmt(c.hp_current).."/"..fmt(c.hp_max)..(c.hp_temp and c.hp_temp>0 and " +"..fmt(c.hp_temp) or "") end
+    if c.hp_hidden then stats[#stats+1]="ХП скрыты владельцем"
+    elseif c.hp_current~=nil then stats[#stats+1]="ХП "..fmt(c.hp_current).."/"..fmt(c.hp_max)..(c.hp_temp and c.hp_temp>0 and " +"..fmt(c.hp_temp) or "") end
     stats[#stats+1]="КД "..fmt(c.armor_class) stats[#stats+1]="Скорость "..fmt(c.speed) stats[#stats+1]="Иниц. "..fmt(c.initiative)
     content[#content+1]=label(table.concat(stats,"    ·    "),C,15,"#B3A9FF")
     local scores={}
@@ -240,6 +241,15 @@ refreshScene=function()
   local hash=fingerprint(d)
   if S.scene and S.scene.session~=d.session then S.sceneEdit=nil S.damageSource=nil resetDamage() end
   S.scene=d
+  if S.sceneEdit and S.sceneEdit.target then
+   for _,t in ipairs(d.targets or {}) do
+    if t.id==S.sceneEdit.target.id and t.hp_hidden and not S.sceneEdit.target.hp_hidden then
+     S.sceneEdit.target=t
+     S.draft.sceneHP=nil S.draft.sceneMax=nil S.draft.sceneTemp=nil
+     draw()
+    end
+   end
+  end
   if hash~=S.sceneHash then S.sceneHash=hash if not S.sceneEdit then draw() end end
  end,function(err) S.sceneReading=false S.scene=nil S.sceneHash=nil status(errorText(err)) draw() end)
 end
@@ -276,8 +286,10 @@ local function sceneEditorUI()
  local e=S.sceneEdit local t=e.target
  local rows={label(t and "Настройки: "..t.name or "Добавить: "..e.source.name,W,20,"#B3A9FF"),input("sceneName",W,"Имя участника")}
  if t then
+  if t.hp_hidden then rows[#rows+1]=label("ХП скрыты владельцем персонажа",W,14,"#A0A6B2") else
   rows[#rows+1]=label("Текущие / максимальные / временные ХП",W,13,"#A0A6B2")
   rows[#rows+1]=row({input("sceneHP",180,"ХП"),gap(),input("sceneMax",180,"Максимум"),gap(),input("sceneTemp",184,"Временные ХП")})
+  end
   rows[#rows+1]=button(e.visible and "Виден игрокам" or "Скрыт от игроков",W,function() e.visible=not e.visible draw() end)
   rows[#rows+1]=button(e.targetable and "Можно выбирать целью" or "Нельзя выбирать целью",W,function() e.targetable=not e.targetable draw() end)
   if t.linked_sheet or t.sheet_character then rows[#rows+1]=label("ХП связаны с листом",W,13,"#A0A6B2") end
@@ -291,10 +303,12 @@ local function sceneEditorUI()
   local name=S.draft.sceneName
   if not name or not name:match("%S") then status("Введите имя участника") return end
   if t then
+   local body={command="update",target=t.id,version=t.version,name=name,visible=e.visible,targetable=e.targetable,defenses=e.defenses}
+   if not t.hp_hidden then
    local hp,max,temp=tonumber(S.draft.sceneHP),tonumber(S.draft.sceneMax),tonumber(S.draft.sceneTemp)
    if not hp or not max or not temp or hp%1~=0 or max%1~=0 or temp%1~=0 or hp<0 or max<1 or hp>max or max>1000000 or temp<0 or temp>1000000 then status("Проверьте ХП: целые числа, текущие не больше максимальных") return end
-   local body={command="update",target=t.id,version=t.version,name=name,visible=e.visible,targetable=e.targetable,defenses=e.defenses}
    body.hp_current=hp body.hp_max=max body.hp_temp=temp
+   end
    sendScene(body)
   else
    local count=e.source.kind=="player" and 1 or tonumber(S.draft.sceneCount)
@@ -323,7 +337,7 @@ local function sceneUI()
  local function appendTarget(t, copies)
   local content={label(copies and "ЛИСТ ЭКЗЕМПЛЯРА" or t.linked_sheet and "ЛИСТ ИГРОКА" or "УЧАСТНИК СЦЕНЫ",C,10,"#858D9F"),label(t.name,C,21)}
   if d.master_view then
-   content[#content+1]=label("ХП "..fmt(t.hp_current).." / "..fmt(t.hp_max).."    + "..fmt(t.hp_temp).." временных",C,19,"#B3A9FF")
+   content[#content+1]=label(t.hp_hidden and "ХП скрыты владельцем" or "ХП "..fmt(t.hp_current).." / "..fmt(t.hp_max).."    + "..fmt(t.hp_temp).." временных",C,19,"#B3A9FF")
    content[#content+1]=label((t.visible and "Виден игрокам" or "Скрыт от игроков").." · "..(t.targetable and "Доступен как цель" or "Нельзя выбрать целью"),C,12,"#A0A6B2")
    if copies then
     content[#content+1]=button("Открыть лист",C,function()

@@ -81,7 +81,7 @@ function mockTransport() {
       }
       else if (url.startsWith('/character-folders/')) data={count:3,results:mockFolders.map(f=>({...f,owner:1}))};
       else if (url.startsWith('/characters/1/sheet/')) {
-        sheetState??={id:1,character:1,version:1,abilities:{str:16,dex:14,con:12,int:10,wis:10,cha:14},skills:{},saves:[],armor_class:14,hp_current:10,hp_max:15,hp_temp:0,speed:30,initiative_bonus:0,spell_ability:'cha',slots:Object.fromEntries(Array.from({length:9},(_,i)=>[String(i+1),{max:2,used:0}])),conditions:[],death_successes:0,death_failures:0,inventory:'',notes:'',background:'',computed:{proficiency:2,modifiers:{str:3,dex:2,con:1,int:0,wis:0,cha:2},skills:{},saves:{str:5,dex:2,con:1,int:0,wis:0,cha:4},initiative:2,spell_attack:4,spell_dc:12}};
+        sheetState??={id:1,character:1,version:1,hp_private:false,hp_hidden:false,can_manage_hp_privacy:true,abilities:{str:16,dex:14,con:12,int:10,wis:10,cha:14},skills:{},saves:[],armor_class:14,hp_current:10,hp_max:15,hp_temp:0,speed:30,initiative_bonus:0,spell_ability:'cha',slots:Object.fromEntries(Array.from({length:9},(_,i)=>[String(i+1),{max:2,used:0}])),conditions:[],death_successes:0,death_failures:0,inventory:'',notes:'',background:'',computed:{proficiency:2,modifiers:{str:3,dex:2,con:1,int:0,wis:0,cha:2},skills:{},saves:{str:5,dex:2,con:1,int:0,wis:0,cha:4},initiative:2,spell_attack:4,spell_dc:12}};
         if(init?.method==='PATCH'){const patch=JSON.parse(String(init.body));sheetState={...sheetState,...patch,version:sheetState.version+1};}
         data=sheetState;
       }
@@ -455,6 +455,34 @@ it('keeps hit controls visible and casts a spell from the classic overview', asy
   fireEvent.click(screen.getByRole('button',{name:'Продолжить'}));
   fireEvent.click(screen.getByRole('tab',{name:'Заклинания'}));
   expect(screen.getByRole('button',{name:'Урон'})).toBeVisible();
+});
+it('lets the owner hide HP from others while keeping their own health controls',async()=>{
+  mount('/sheet');
+  const privacy=await screen.findByRole('checkbox',{name:'Скрыть мои ХП от остальных'});
+  expect(privacy).not.toBeChecked();
+  fireEvent.click(privacy);
+  await waitFor(()=>expect(mutation).toMatchObject({url:'/characters/1/sheet/?campaign=1',method:'PATCH',body:{version:1,hp_private:true}}));
+  expect(screen.getByRole('meter',{name:'Текущие хиты'})).toHaveAttribute('aria-valuenow','10');
+  expect(screen.getByRole('button',{name:'Урон'})).toBeVisible();
+  await waitFor(()=>expect(privacy).toBeChecked());
+});
+it('removes cached private HP from the master sheet and saves other stats without health fields',async()=>{
+  mount('/sheet');
+  await screen.findByRole('checkbox',{name:'Скрыть мои ХП от остальных'});
+  sheetState={...sheetState,hp_private:true,hp_hidden:true,can_manage_hp_privacy:false};
+  for(const key of ['hp_current','hp_max','hp_temp','death_successes','death_failures'])delete sheetState[key];
+  cleanup();
+  sessionStorage.setItem('sl:sheet-draft:1:1:1',JSON.stringify({...sheetState,hp_current:777,hp_max:999,hp_temp:123}));
+  mount('/sheet');
+  expect(await screen.findByText('ХП скрыты владельцем персонажа')).toBeVisible();
+  expect(screen.queryByRole('meter',{name:'Текущие хиты'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox',{name:'Скрыть мои ХП от остальных'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab',{name:'Ресурсы'}));
+  expect(screen.queryByLabelText('Текущие хиты')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Скорость (футы)'),{target:{value:'40'}});
+  await waitFor(()=>expect(mutation).toMatchObject({method:'PATCH',body:{speed:40}}));
+  for(const key of ['hp_current','hp_max','hp_temp','hp_private','death_successes','death_failures'])expect(mutation!.body).not.toHaveProperty(key);
+  expect(sessionStorage.getItem('sl:sheet-draft:1:1:1')||'').not.toContain('777');
 });
 it('edits scores, saves, skill expertise and combat resources directly on the overview', async()=>{
   mount('/sheet');

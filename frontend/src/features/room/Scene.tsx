@@ -51,9 +51,9 @@ function TargetEditor({target,types,onClose}:{target:Json;types:Json;onClose:()=
   const a=useApp(),action=useAction('Цель обновлена');
   const [draft,setDraft]=useState<Json>({...target});
   const set=(key:string,value:unknown)=>setDraft({...draft,[key]:value});
-  return <Modal title={`Настройки: ${target.name}`} onClose={onClose}><form onSubmit={e=>{e.preventDefault();action.mutate({path:`/scene/targets/${target.id}/?campaign=${a.cid}`,method:'PATCH',body:{version:target.version,name:draft.name,visible:draft.visible,targetable:draft.targetable,defenses:draft.defenses,hp_current:Number(draft.hp_current),hp_max:Number(draft.hp_max),hp_temp:Number(draft.hp_temp),conditions:draft.conditions||[]}},{onSuccess:onClose});}}>
+  return <Modal title={`Настройки: ${target.name}`} onClose={onClose}><form onSubmit={e=>{e.preventDefault();action.mutate({path:`/scene/targets/${target.id}/?campaign=${a.cid}`,method:'PATCH',body:{version:target.version,name:draft.name,visible:draft.visible,targetable:draft.targetable,defenses:draft.defenses,...(!target.hp_hidden?{hp_current:Number(draft.hp_current),hp_max:Number(draft.hp_max),hp_temp:Number(draft.hp_temp)}:{}),conditions:draft.conditions||[]}},{onSuccess:onClose});}}>
     <Field label="Имя цели"><input value={draft.name} maxLength={100} required onChange={e=>set('name',e.target.value)}/></Field>
-    <div className="scene-defense-grid">{[['hp_current','Текущие ХП'],['hp_max','Максимум ХП'],['hp_temp','Временные ХП']].map(([k,label])=><Field key={k} label={label}><input type="number" min={k==='hp_max'?1:0} max={1000000} value={draft[k]} onChange={e=>set(k,e.target.value)} required/></Field>)}</div>
+    {target.hp_hidden?<p className="muted">ХП скрыты владельцем персонажа</p>:<div className="scene-defense-grid">{[['hp_current','Текущие ХП'],['hp_max','Максимум ХП'],['hp_temp','Временные ХП']].map(([k,label])=><Field key={k} label={label}><input type="number" min={k==='hp_max'?1:0} max={1000000} value={draft[k]} onChange={e=>set(k,e.target.value)} required/></Field>)}</div>}
     <label><input type="checkbox" checked={draft.visible} onChange={e=>set('visible',e.target.checked)}/> Видна игрокам</label><br/>
     <label><input type="checkbox" checked={draft.targetable} onChange={e=>set('targetable',e.target.checked)}/> Игроки могут выбирать целью</label>
     {(target.linked_sheet||target.sheet_character)&&<p className="muted">Хиты синхронизированы с листом.</p>}
@@ -105,7 +105,7 @@ export default function Scene({characters}:{characters:Json[]}) {
       {a.masterMode&&!t.visible&&<Badge>Скрыта</Badge>}
     </div>
     {a.masterMode&&<>
-      <p><b>{t.hp_current}/{t.hp_max}</b> ХП {t.hp_temp>0&&`+ ${t.hp_temp} временных`}</p>
+      <p>{t.hp_hidden?'ХП скрыты владельцем':<><b>{t.hp_current}/{t.hp_max}</b> ХП {t.hp_temp>0&&`+ ${t.hp_temp} временных`}</>}</p>
       <div className="actions">
         {t.sheet_character&&<Link className="button secondary" to={`/master/sheets?character=${t.source}&target=${t.id}`}>Открыть лист</Link>}
         <Button variant="secondary" onClick={()=>setEditing(t)}>Настроить</Button>
@@ -114,12 +114,12 @@ export default function Scene({characters}:{characters:Json[]}) {
     </>}
   </article>;
 
-  return <Card className="scene-panel"><div className="section-title"><div><div className="eyebrow">УЧАСТНИКИ ТЕКУЩЕЙ СЦЕНЫ</div><h2>Участники сессии</h2><p>{a.masterMode?'Управляйте участниками сцены и открывайте их листы из карточек.':'Выбирайте цели из результата атаки или заклинания. Здоровье целей видит только мастер.'}</p></div>{a.masterMode&&<Button disabled={!a.sid} onClick={()=>setAdding(true)}>Добавить из листа</Button>}</div>
+  return <Card className="scene-panel"><div className="section-title"><div><div className="eyebrow">УЧАСТНИКИ ТЕКУЩЕЙ СЦЕНЫ</div><h2>Участники сессии</h2><p>{a.masterMode?'Управляйте участниками сцены и открывайте их листы из карточек.':'Выбирайте цели из результата атаки или заклинания. Владелец персонажа может скрыть свои ХП от остальных.'}</p></div>{a.masterMode&&<Button disabled={!a.sid} onClick={()=>setAdding(true)}>Добавить из листа</Button>}</div>
     {state.error&&<ErrorBox error={state.error}/>}{action.error&&<ErrorBox error={action.error}/>}
     <div className="scene-target-grid">{state.data?.targets?.map(targetCard)}</div>
     {state.data?.targets&&!state.data.targets.length&&<Empty title="В сцене пока нет целей"/>}
     <SceneHistory key={`${a.cid}:${a.sid}:${view}`}/>
     {adding&&<Modal title="Добавить участников сцены" onClose={()=>setAdding(false)}><form onSubmit={e=>{e.preventDefault();action.mutate({path:`/scene/targets/?campaign=${a.cid}`,body:{source:selected?.id,count:selected?.kind==='player'?1:count,defenses:protection}},{onSuccess:()=>{setAdding(false);setProtection({});}});}}><Field label="Лист-шаблон"><select value={selected?.id||''} onChange={e=>setSource(e.target.value)}>{characters.map(c=><option key={c.id} value={c.id}>{c.name} · {c.kind==='npc'?'NPC':'Игрок'}</option>)}</select></Field>{selected?.kind==='npc'&&<Field label="Количество экземпляров"><input type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></Field>}<DefenseFields types={types} value={protection} onChange={setProtection}/>{action.error&&<ErrorBox error={action.error}/>}<Button disabled={action.isPending||!selected}>Добавить в сцену</Button></form></Modal>}
-    {editing&&<TargetEditor target={editing} types={types} onClose={()=>setEditing(null)}/>}
+    {editing&&<TargetEditor target={{...editing,hp_hidden:state.data?.targets?.find((t:Json)=>t.id===editing.id)?.hp_hidden??editing.hp_hidden}} types={types} onClose={()=>setEditing(null)}/>}
   </Card>;
 }

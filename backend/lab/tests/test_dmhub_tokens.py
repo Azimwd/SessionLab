@@ -85,6 +85,7 @@ def test_enroll_reuses_scene_rows_and_remembers_templates_across_sessions(world)
     assert response.status_code == 200, response.json()
     assert post(master, ROOT, body, key='enroll-selected-once').json() == response.json()
     result = response.json()['data']['targets']
+    assert [row['name'] for row in result] == ['Стражник № 1', 'Стражник № 2', 'Стражник № 3']
     assert [row['id'] for row in result[:2]] == [row['id'] for row in existing]
     rows = list(session.scene_targets.filter(active=True).order_by('scene_number'))
     assert [row.name for row in rows] == ['Стражник № 1', 'Стражник № 2', 'Стражник № 3']
@@ -109,6 +110,7 @@ def test_enroll_reuses_scene_rows_and_remembers_templates_across_sessions(world)
     assert new.status_code == 200, new.json()
     assert post(master, ROOT, body, key='create-and-enroll').json() == new.json()
     next_session = campaign.sessions.get(status='active')
+    assert [row['name'] for row in new.json()['data']['targets']] == ['Стражник № 1', 'Стражник № 2']
     assert next_session.name == 'Новый бой'
     assert list(next_session.scene_targets.order_by('scene_number').values_list('name', 'dmhub_token')) == [
         ('Стражник № 1', 'guard-c'), ('Стражник № 2', 'guard-a'),

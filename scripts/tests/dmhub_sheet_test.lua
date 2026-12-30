@@ -192,7 +192,7 @@ press("Обновить") assert(oldLeft==state.leftScroll and oldRight==state.r
 actionPress("Ray","Изменить")
 formInput("Название","Ray edited") formInput("Описание, компоненты и особые правила","New description")
 local requestCount=#requests runDue()
-assert(#requests==requestCount and state.editor.value.name=="Ray edited")
+assert(#requests>requestCount and state.editor.value.name=="Ray edited", "Privacy polling replaced the editor draft")
 check(modal) press("Сохранить")
 assert(not state.editor and fixture.actions[1].name=="Ray edited")
 -- Native POST error keeps the draft and provides an idempotent retry.
@@ -309,4 +309,20 @@ for _,size in ipairs({{940,720},{720,680},{420,700}}) do
 end
 modal:DestroySelf() launcher:DestroySelf() assert(state.launchStatus==nil) runDue()
 Commands.slsheet("open") check(modal)
+fixture.sheet.can_manage_hp_privacy=true fixture.sheet.hp_private=false
+fixture.sheet.version=fixture.sheet.version+1
+press("Обновить")
+press("Скрыть мои ХП от остальных")
+assert(lastPost.data.hp_private==true and fixture.sheet.hp_private)
+assert(find(modal,"Вернуть обычную видимость ХП"))
+-- A master receives no health numbers, including in a resource form.
+fixture.sheet.can_manage_hp_privacy=false fixture.sheet.hp_hidden=true
+fixture.sheet.version=fixture.sheet.version+1
+for _,key in ipairs({"hp_current","hp_max","hp_temp","death_successes","death_failures"}) do fixture.sheet[key]=nil end
+press("Обновить")
+assert(find(modal,"ХП скрыты владельцем персонажа") and not find(modal,"Вернуть обычную видимость ХП"))
+press("Редактировать боевые ресурсы")
+assert(not find(modal,"Текущие хиты") and not find(modal,"Максимальные хиты"))
+formInput("Скорость","45") press("Сохранить")
+assert(lastPost.data.speed==45 and lastPost.data.hp_current==nil and lastPost.data.hp_max==nil and lastPost.data.hp_temp==nil)
 print("PASS: stable slot-change subtree, condition deltas, folder groups, editable forms, idempotent retry, 45-action scroll, lifecycle and layout")

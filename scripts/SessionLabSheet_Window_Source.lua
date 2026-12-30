@@ -94,7 +94,7 @@ local function api(path,body,done,requestKey,onError)
  if not ok then fail("Ошибка отправки: "..tostring(e)) end
 end
 refresh=function()
- if not S.on or S.busy or S.editor or S.typing or S.pendingWrite then return end
+ if not S.on or S.busy or S.typing or S.pendingWrite then return end
  if not S.id then
   api(base,nil,function(d)
    S.list=d.characters or {} S.folders=d.folders or {} S.msg="Выберите персонажа" draw()
@@ -104,7 +104,15 @@ refresh=function()
   local id=S.id
   api(base..string.format("%d",id).."/",nil,function(d)
    if S.id~=id then return end
-   if S.editor or S.typing then return end
+   if S.editor then
+    if d.sheet and d.sheet.hp_hidden and not S.editor.value.hp_hidden then
+     for _,key in ipairs({"hp_current","hp_max","hp_temp","death_successes","death_failures"}) do S.editor.value[key]=nil end
+     S.editor.value.hp_hidden=true S.editor.value.can_manage_hp_privacy=false
+     S.data=d draw()
+    end
+    return
+   end
+   if S.typing then return end
    if d.sheet then normalizeSlots(d.sheet) end
    local function signature(value)
     if not value or not value.sheet then return "" end
@@ -389,11 +397,14 @@ draw=function(leftOnly)
   end
   left[#left+1]=card(skillRows,L)
   left[#left+1]=cycle("Проверки",S.rollMode or "normal",{{"normal","Обычный"},{"advantage","Преимущество"},{"disadvantage","Помеха"}},L,function(v) S.rollMode=v end)
-  left[#left+1]=button("Спасбросок от смерти",L,function() roll("death","") end)
+  left[#left+1]=button("Спасбросок от смерти",L,function() roll("death","") end,false,sh.hp_hidden==true)
   if leftOnly and not P.narrow and S.leftScroll then
    S.leftScroll.children={column(left,L)}
    return
   end
+  if sh.hp_hidden then
+   right[#right+1]=card({label("Хиты",RI,26),label("ХП скрыты владельцем персонажа",RI,14,"#A0A6B2")},R)
+  else
   local hp,maxhp=tonumber(sh.hp_current) or 0,tonumber(sh.hp_max) or 1
   local health={label("ЗДОРОВЬЕ ПЕРСОНАЖА",RI,11,"#A0A6B2"),label("Хиты  "..num(hp).." / "..num(maxhp),RI,26),label("Временные хиты: "..num(sh.hp_temp),RI,12,"#45CBA6")}
   health[#health+1]=gui.Panel{width=RI,height=6,hmargin=0,vmargin=4,hpad=0,vpad=0,bgimage="panels/square.png",bgcolor="#303642ff",children={gui.Panel{width=math.floor(RI*math.max(0,math.min(1,hp/math.max(1,maxhp)))),height=6,halign="left",bgimage="panels/square.png",bgcolor="#45CBA6ff"}}}
@@ -409,6 +420,12 @@ draw=function(leftOnly)
    health[#health+1]=line(resourceButtons,RI)
   else health[#health+1]=line({amount,resourceButtons[1],resourceButtons[2],resourceButtons[3]},RI) end
   right[#right+1]=card(health,R)
+  end
+  if sh.can_manage_hp_privacy then
+   right[#right+1]=card({button(sh.hp_private and "Вернуть обычную видимость ХП" or "Скрыть мои ХП от остальных",RI,function()
+    write(base..idstr(S.id).."/edit/",{version=sh.version,hp_private=not sh.hp_private})
+   end,false,S.busy or S.editor~=nil),label("Скрытые ХП видны только владельцу. Настройка общая для сайта и DMHub.",RI,12,"#A0A6B2")},R)
+  end
   right[#right+1]=button("Новый ход вне боя",R,function() write(base..idstr(S.id).."/resources/",{action="next_turn",version=sh.version}) end,false,S.busy)
   right[#right+1]=button("Редактировать боевые ресурсы",R,function() beginEdit("resources") end,false,S.busy)
   local tabs={} local tabWidth=math.floor((R-32)/5)

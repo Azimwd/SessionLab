@@ -91,7 +91,7 @@ local ok,e=pcall(function() f(o) end)
 if not ok then fail("\208\158\209\136\208\184\208\177\208\186\208\176 \208\190\209\130\208\191\209\128\208\176\208\178\208\186\208\184: "..tostring(e)) end
 end
 refresh=function()
-if not S.on or S.busy or S.editor or S.typing or S.pendingWrite then return end
+if not S.on or S.busy or S.typing or S.pendingWrite then return end
 if not S.id then
 api(base,nil,function(d)
 S.list=d.characters or {} S.folders=d.folders or {} S.msg="\208\146\209\139\208\177\208\181\209\128\208\184\209\130\208\181 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176" draw()
@@ -101,7 +101,15 @@ else
 local id=S.id
 api(base..string.format("%d",id).."/",nil,function(d)
 if S.id~=id then return end
-if S.editor or S.typing then return end
+if S.editor then
+if d.sheet and d.sheet.hp_hidden and not S.editor.value.hp_hidden then
+for _,key in ipairs({"hp_current","hp_max","hp_temp","death_successes","death_failures"}) do S.editor.value[key]=nil end
+S.editor.value.hp_hidden=true S.editor.value.can_manage_hp_privacy=false
+S.data=d draw()
+end
+return
+end
+if S.typing then return end
 if d.sheet then normalizeSlots(d.sheet) end
 local function signature(value)
 if not value or not value.sheet then return "" end
@@ -496,8 +504,12 @@ elseif e.kind=="stats" then
 for _,a in ipairs(attrs) do local k=a[1] rows[#rows+1]=numeric(a[2],v.abilities[k],inner,function(t) v.abilities[k]=t end) end
 elseif e.kind=="resources" then
 for _,f in ipairs({{"armor_class","\208\154\208\187\208\176\209\129\209\129 \208\180\208\190\209\129\208\191\208\181\209\133\208\176"},{"hp_max","\208\156\208\176\208\186\209\129\208\184\208\188\208\176\208\187\209\140\208\189\209\139\208\181 \209\133\208\184\209\130\209\139"},{"hp_current","\208\162\208\181\208\186\209\131\209\137\208\184\208\181 \209\133\208\184\209\130\209\139"},{"hp_temp","\208\146\209\128\208\181\208\188\208\181\208\189\208\189\209\139\208\181 \209\133\208\184\209\130\209\139"},{"speed","\208\161\208\186\208\190\209\128\208\190\209\129\209\130\209\140"},{"initiative_bonus","\208\145\208\190\208\189\209\131\209\129 \208\184\208\189\208\184\209\134\208\184\208\176\209\130\208\184\208\178\209\139"},{"death_successes","\208\163\209\129\208\191\208\181\209\133\208\184 \209\129\208\191\208\176\209\129\208\177\209\128\208\190\209\129\208\186\208\190\208\178 \208\190\209\130 \209\129\208\188\208\181\209\128\209\130\208\184"},{"death_failures","\208\159\209\128\208\190\208\178\208\176\208\187\209\139 \209\129\208\191\208\176\209\129\208\177\209\128\208\190\209\129\208\186\208\190\208\178 \208\190\209\130 \209\129\208\188\208\181\209\128\209\130\208\184"}}) do
-local k=f[1] rows[#rows+1]=numeric(f[2],v[k],inner,function(t) v[k]=t end)
+local k=f[1]
+if not v.hp_hidden or k=="armor_class" or k=="speed" or k=="initiative_bonus" then
+rows[#rows+1]=numeric(f[2],v[k],inner,function(t) v[k]=t end)
 end
+end
+if v.hp_hidden then rows[#rows+1]=label("\208\165\208\159 \209\129\208\186\209\128\209\139\209\130\209\139 \208\178\208\187\208\176\208\180\208\181\208\187\209\140\209\134\208\181\208\188 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176",inner,14,"#A0A6B2") end
 rows[#rows+1]=field("\208\145\208\190\208\189\209\131\209\129 \208\188\208\176\209\129\209\130\208\181\209\128\209\129\209\130\208\178\208\176 (\208\191\209\131\209\129\209\130\208\190 = \208\191\208\190 \209\131\209\128\208\190\208\178\208\189\209\142)",v.proficiency_override or "",inner,function(t) if t=="" then v.proficiency_override=nil else v.proficiency_override=tonumber(t) or t end end)
 rows[#rows+1]=flag("\208\144\208\178\209\130\208\190\208\188\208\176\209\130\208\184\209\135\208\181\209\129\208\186\208\184\208\185 \208\177\208\190\208\189\209\131\209\129 \208\188\208\176\209\129\209\130\208\181\209\128\209\129\209\130\208\178\208\176",v.proficiency_override==nil,inner,function(t) if t then v.proficiency_override=nil else v.proficiency_override=S.data.sheet.computed.proficiency end end)
 elseif e.kind=="magic" then
@@ -725,11 +737,14 @@ table.insert(left,1,card(copies,L))
 end
 left[#left+1]=card(skillRows,L)
 left[#left+1]=cycle("\208\159\209\128\208\190\208\178\208\181\209\128\208\186\208\184",S.rollMode or "normal",{{"normal","\208\158\208\177\209\139\209\135\208\189\209\139\208\185"},{"advantage","\208\159\209\128\208\181\208\184\208\188\209\131\209\137\208\181\209\129\209\130\208\178\208\190"},{"disadvantage","\208\159\208\190\208\188\208\181\209\133\208\176"}},L,function(v) S.rollMode=v end)
-left[#left+1]=button("\208\161\208\191\208\176\209\129\208\177\209\128\208\190\209\129\208\190\208\186 \208\190\209\130 \209\129\208\188\208\181\209\128\209\130\208\184",L,function() roll("death","") end)
+left[#left+1]=button("\208\161\208\191\208\176\209\129\208\177\209\128\208\190\209\129\208\190\208\186 \208\190\209\130 \209\129\208\188\208\181\209\128\209\130\208\184",L,function() roll("death","") end,false,sh.hp_hidden==true)
 if leftOnly and not P.narrow and S.leftScroll then
 S.leftScroll.children={column(left,L)}
 return
 end
+if sh.hp_hidden then
+right[#right+1]=card({label("\208\165\208\184\209\130\209\139",RI,26),label("\208\165\208\159 \209\129\208\186\209\128\209\139\209\130\209\139 \208\178\208\187\208\176\208\180\208\181\208\187\209\140\209\134\208\181\208\188 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176",RI,14,"#A0A6B2")},R)
+else
 local hp,maxhp=tonumber(sh.hp_current) or 0,tonumber(sh.hp_max) or 1
 local health={label("\208\151\208\148\208\158\208\160\208\158\208\146\208\172\208\149 \208\159\208\149\208\160\208\161\208\158\208\157\208\144\208\150\208\144",RI,11,"#A0A6B2"),label("\208\165\208\184\209\130\209\139  "..num(hp).." / "..num(maxhp),RI,26),label("\208\146\209\128\208\181\208\188\208\181\208\189\208\189\209\139\208\181 \209\133\208\184\209\130\209\139: "..num(sh.hp_temp),RI,12,"#45CBA6")}
 health[#health+1]=gui.Panel{width=RI,height=6,hmargin=0,vmargin=4,hpad=0,vpad=0,bgimage="panels/square.png",bgcolor="#303642ff",children={gui.Panel{width=math.floor(RI*math.max(0,math.min(1,hp/math.max(1,maxhp)))),height=6,halign="left",bgimage="panels/square.png",bgcolor="#45CBA6ff"}}}
@@ -745,6 +760,12 @@ health[#health+1]=line({label("\208\154\208\190\208\187\208\184\209\135\208\181\
 health[#health+1]=line(resourceButtons,RI)
 else health[#health+1]=line({amount,resourceButtons[1],resourceButtons[2],resourceButtons[3]},RI) end
 right[#right+1]=card(health,R)
+end
+if sh.can_manage_hp_privacy then
+right[#right+1]=card({button(sh.hp_private and "\208\146\208\181\209\128\208\189\209\131\209\130\209\140 \208\190\208\177\209\139\209\135\208\189\209\131\209\142 \208\178\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\165\208\159" or "\208\161\208\186\209\128\209\139\209\130\209\140 \208\188\208\190\208\184 \208\165\208\159 \208\190\209\130 \208\190\209\129\209\130\208\176\208\187\209\140\208\189\209\139\209\133",RI,function()
+write(base..idstr(S.id).."/edit/",{version=sh.version,hp_private=not sh.hp_private})
+end,false,S.busy or S.editor~=nil),label("\208\161\208\186\209\128\209\139\209\130\209\139\208\181 \208\165\208\159 \208\178\208\184\208\180\208\189\209\139 \209\130\208\190\208\187\209\140\208\186\208\190 \208\178\208\187\208\176\208\180\208\181\208\187\209\140\209\134\209\131. \208\157\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\176 \208\190\208\177\209\137\208\176\209\143 \208\180\208\187\209\143 \209\129\208\176\208\185\209\130\208\176 \208\184 DMHub.",RI,12,"#A0A6B2")},R)
+end
 right[#right+1]=button("\208\157\208\190\208\178\209\139\208\185 \209\133\208\190\208\180 \208\178\208\189\208\181 \208\177\208\190\209\143",R,function() write(base..idstr(S.id).."/resources/",{action="next_turn",version=sh.version}) end,false,S.busy)
 right[#right+1]=button("\208\160\208\181\208\180\208\176\208\186\209\130\208\184\209\128\208\190\208\178\208\176\209\130\209\140 \208\177\208\190\208\181\208\178\209\139\208\181 \209\128\208\181\209\129\209\131\209\128\209\129\209\139",R,function() beginEdit("resources") end,false,S.busy)
 local tabs={} local tabWidth=math.floor((R-32)/5)

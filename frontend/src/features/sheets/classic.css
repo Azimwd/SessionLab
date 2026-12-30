@@ -101,3 +101,8 @@
 .classic-sheet-layout .field input,.classic-sheet-layout .field textarea,.classic-sheet-layout .field select{border-radius:9px}
 .classic-skill-level,.classic-rail-row>button,.classic-rail-head button{cursor:pointer}
 @media(max-width:650px){.classic-notes-grid{grid-template-columns:1fr}.classic-health-panel .hp-controls{align-items:flex-end}}
+.classic-health-privacy{margin-top:16px;display:grid;gap:6px}
+.classic-health-privacy .check-line{min-height:36px;font-weight:600}
+.classic-health-privacy p{margin:0;max-width:65ch;font-size:.85rem;line-height:1.5}
+.classic-health-hidden{display:flex;align-items:center;gap:8px}
+.classic-health-hidden svg{flex-shrink:0}

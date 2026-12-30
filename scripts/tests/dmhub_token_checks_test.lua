@@ -25,6 +25,14 @@ end
 local actor = {valid=true, canControl=true, charid="token-a", description="Hero", sheet=host(true)}
 local other = {valid=true, canControl=false, charid="token-b", description="Other", sheet=host(true)}
 local far = {valid=true, canControl=false, charid="token-c", description="Far", sheet=host(true)}
+local nameUploads = {}
+for _, token in ipairs({actor, other, far}) do
+    token.name = token.description
+    token.UploadToken = function(self)
+        assert(dmhub.isDM == true, "Only the master may rename enrolled tokens")
+        nameUploads[#nameUploads+1] = {token=self.charid, name=self.name}
+    end
+end
 actor.loc, other.loc, far.loc = {str="a", floor=2, x=0, y=0}, {str="b", floor=2, x=1, y=0}, {str="c", floor=2, x=30, y=0}
 local function position(self, loc) return {x=(loc or self.loc).x,y=0} end
 actor.PosAtLoc, other.PosAtLoc, far.PosAtLoc = position, position, position
@@ -184,7 +192,11 @@ for i, icon in ipairs(initialRadial.children) do
         assert(icon.x>previous.x and (icon.x-previous.x)^2+(icon.y-previous.y)^2 > 44^2)
     end
 end
-assert(#initialRadial.children[4].children[1].children==2, "Missing built-in spell symbol")
+for index, icon in ipairs(initialRadial.children) do
+    local image = icon.children[1].bgimage
+    assert(type(image)=="string" and image:match("^[%x%-]+$") and #image==36,
+        "Radial icon is missing or still uses an unregistered path: "..index)
+end
 Commands.sltoken()
 assert(not actor.sheet.popup, "Hotkey did not close the radial menu")
 openCategory(1)
@@ -462,7 +474,8 @@ press("Закрыть")
 
 openCategory(6, "selected")
 answer(dmScene)
-assert(actor.sheet.latest.y==16)
+assert(actor.sheet.latest.y==30 and actor.sheet.latest.height==15)
+assert(actor.sheet.latest.data.name==nil and not find(actor.sheet.latest,"Hero"), "HUD duplicated the native token name")
 assert(actor.sheet.latest.data.fill.selfStyle.width==65)
 assert(actor.sheet.latest.data.shield.selfStyle.width==19)
 assert(actor.sheet.latest.data.armor.text=="КД 14")
@@ -473,6 +486,22 @@ press("Скрыть панель действий DMHub")
 assert(settings.hideactionbar==true)
 assert(other.sheet.latest.data.fill.selfStyle.width==71 and other.sheet.latest.data.armor.text=="КД 17")
 assert(other.sheet.latest.data.health.text=="23 / 30")
+assert(other.sheet.latest.data.name==nil and not find(other.sheet.latest,"Guard"))
+press("Видимость моих ХП")
+assert(last().url:match("/sheets/4/$"))
+answer({sheet={version=3,hp_private=false,can_manage_hp_privacy=true}})
+press("Скрыть мои ХП от остальных")
+assert(last().url:match("/sheets/4/edit/$") and last().data.hp_private==true and last().data.version==3)
+answer({version=4,hp_private=true,can_manage_hp_privacy=true})
+assert(find(world.latest,"Ваши ХП скрыты от мастера и других игроков."))
+answer(dmScene)
+assert(actor.sheet.latest.data.health.text=="7 / 10", "Owner lost their own HP")
+press("Вернуть обычную видимость ХП")
+assert(last().data.hp_private==false and last().data.version==4)
+last().error("timeout")
+press("Проверить состояние")
+answer({sheet={version=5,hp_private=false,can_manage_hp_privacy=true}})
+press("Назад")
 press("Скрыть ХП и КД токена")
 assert(not actor.sheet.latest and other.sheet.latest)
 answer(dmScene)
@@ -498,6 +527,30 @@ local inFlight = last()
 press("Скрыть все ХП и КД")
 inFlight.success({data=playerScene})
 assert(not actor.sheet.latest and not other.sheet.latest, "Late response restored hidden HP")
+
+-- Names without health/AC never create a second label on the map.
+press("Показать все ХП и КД")
+answer({session=6,is_dm=false,targets={{token=other.charid,name="Заслонщик (NPC) № 2",targetable=true}}})
+assert(not other.sheet.latest, "A name-only row created an overlay")
+press("Скрыть все ХП и КД")
+assert(not other.sheet.latest)
+
+-- Hidden HP keeps AC without a duplicate name or stale numeric values.
+press("Показать все ХП и КД")
+answer({session=6,is_dm=true,targets={{token=other.charid,name="Guard",armor_class=17,hp_hidden=true,
+    hp_current=23,hp_max=30,hp_temp=5,targetable=true}}})
+assert(other.sheet.latest.data.name==nil and other.sheet.latest.data.armor.text=="КД 17")
+assert(other.sheet.latest.data.healthContainer.collapsed and other.sheet.latest.data.health.text=="")
+assert(other.sheet.latest.height==15 and other.sheet.latest.y==30)
+press("Скрыть все ХП и КД")
+
+-- Native name visibility remains entirely under DMHub's control.
+dmhub.isDM, other.canLocalPlayerSeeName = false, false
+press("Показать все ХП и КД")
+answer({session=6,is_dm=false,targets={{token=other.charid,name="Скрытое имя",targetable=true}}})
+assert(not other.sheet.latest)
+press("Скрыть все ХП и КД")
+other.canLocalPlayerSeeName=nil
 press("Закрыть")
 
 -- A personally bound sheet outside the scene uses the ownership-checked detail endpoint.
@@ -545,10 +598,13 @@ local create = last()
 assert(create.data.command=="enroll" and create.data.session==0 and create.data.session_name=="Сессия DMHub")
 assert(#create.data.tokens==3 and create.data.tokens[1].sheet==nil and create.data.tokens[2].sheet==3 and create.data.tokens[3].sheet==3)
 create.error("Timeout")
+assert(#nameUploads==0 and actor.name=="Hero", "Tokens renamed before successful enrollment")
 press("Повторить запрос")
 assert(last().headers["Idempotency-Key"]==create.headers["Idempotency-Key"])
 answer({session=9,targets={{name="Мира",added=true},{name="Страж № 1",added=true},{name="Страж № 2",added=true}}})
 assert(find(world.latest,"Добавлено: 3") and find(world.latest,"Страж № 2 · добавлен"))
+assert(actor.name=="Мира" and other.name=="Страж № 1" and far.name=="Страж № 2")
+assert(#nameUploads==3 and nameUploads[2].token==other.charid and nameUploads[3].name=="Страж № 2")
 answer({targets={}})
 press("Закрыть")
 
@@ -559,6 +615,20 @@ answer({session=9,is_dm=true,targets={},enrollment=roster})
 assert(last().data.command=="enroll" and last().data.session==9 and last().data.tokens[1].token==actor.charid)
 answer({session=9,targets={{name="Мира",added=false}}})
 assert(find(world.latest,"Мира · уже в сессии"))
+assert(#nameUploads==3, "A matching token name was uploaded twice")
+answer({targets={}})
+press("Закрыть")
+
+-- Re-enrollment repairs a renamed token and supports older DMHub upload methods.
+actor.name = "Изменено вручную"
+actor.Upload, actor.UploadToken = actor.UploadToken, nil
+setmetatable(actor, {__index=function(_, key) if key=="UploadToken" then error("Unsupported member") end end})
+Commands.slenroll()
+answer({session=9,is_dm=true,targets={},enrollment=roster})
+answer({session=9,targets={{name="Мира",added=false}}})
+assert(actor.name=="Мира" and #nameUploads==4)
+setmetatable(actor, nil)
+actor.UploadToken, actor.Upload = actor.Upload, nil
 answer({targets={}})
 press("Закрыть")
 dmhub.isDM = false
@@ -594,10 +664,66 @@ press("Other  →  Выбрать лист")
 press("Страж · #3")
 press("Бросить инициативу")
 assert(last().data.command=="enroll-initiative" and last().data.tokens[2].sheet==3)
-answer({initiative={{name="Мира",total=18,rolled=false},{name="Страж № 1",total=11,rolled=true}}})
-assert(find(world.latest,"Мира · 18 · уже в инициативе") and find(world.latest,"Страж № 1 · 11"))
+answer({targets={{name="Мира",added=false},{name="Страж № 5",added=true}},initiative={{name="Мира",total=18,rolled=false},{name="Страж № 5",total=11,rolled=true}}})
+assert(find(world.latest,"Мира · 18 · уже в инициативе") and find(world.latest,"Страж № 5 · 11"))
+assert(other.name=="Страж № 5" and #nameUploads==5, "Initiative enrollment did not synchronize token names")
 answer({targets={}})
 press("Закрыть")
+-- Closing the dialog while enrollment is in flight does not drop a successful native rename.
+dmhub.selectedTokens={actor}
+Commands.slenroll()
+answer({session=9,is_dm=true,targets={},enrollment=roster})
+assert(last().data.command=="enroll")
+press("Закрыть")
+answer({targets={{name="Мира после закрытия",added=false}}})
+assert(actor.name=="Мира после закрытия" and #nameUploads==6)
+answer({targets={}})
+
+-- Existing scene members synchronize the native name even with every custom HUD hidden.
+local previousPreferences=settings.sessionlab_vitals_v1
+settings.sessionlab_vitals_v1={all=false,hidden={}}
+dmhub.gameid="native-names"
+actor.name,other.name,other.namePrivate="manual hero","manual guard",true
+watchGame()
+assert(last().url:find("/token-scene/",1,true))
+local nativeRows={is_dm=true,targets={
+    {token=actor.charid,name="Мира",targetable=true},
+    {token=other.charid,name="Оператор № 1",targetable=true},
+}}
+answer(nativeRows)
+assert(actor.name=="Мира" and other.name=="Оператор № 1" and #nameUploads==8)
+assert(other.namePrivate==true and next(rawget(_G,"SessionLabTokenChecks").hud.panels)==nil)
+timers[#timers]()
+answer(nativeRows)
+assert(#nameUploads==8, "An unchanged native name was uploaded again")
+nativeRows.targets[2].name="Оператор № 2"
+timers[#timers]()
+answer(nativeRows)
+assert(other.name=="Оператор № 2" and #nameUploads==9)
+-- Failed native writes roll back, log once, and are retried on the next valid poll.
+local nativeUpload=actor.UploadToken
+actor.UploadToken=function() error("fixture write failure") end
+nativeRows.targets[1].name="Мира новое имя"
+local beforeLogs=#logs
+timers[#timers]() answer(nativeRows)
+assert(actor.name=="Мира" and #logs==beforeLogs+1)
+timers[#timers]() answer(nativeRows)
+assert(actor.name=="Мира" and #logs==beforeLogs+1)
+actor.UploadToken=nativeUpload
+timers[#timers]() answer(nativeRows)
+assert(actor.name=="Мира новое имя" and #nameUploads==10)
+nativeRows.is_dm=false nativeRows.targets[1].name="Недоступное имя"
+timers[#timers]() answer(nativeRows)
+assert(actor.name=="Мира новое имя" and #nameUploads==10, "A player projection changed the native name")
+dmhub.isDM=false
+count=#requests timers[#timers]()
+assert(#requests==count, "A player with hidden HUD kept polling names")
+settings.sessionlab_vitals_v1=previousPreferences
+other.namePrivate=nil
+dmhub.gameid="game-b"
+watchGame()
+answer({targets={}})
+
 dmhub.isDM=false
 count=#requests
 

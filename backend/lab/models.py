@@ -437,6 +437,7 @@ class CharacterSheet(Timestamped):
     hp_max = models.PositiveIntegerField(default=10)
     hp_current = models.PositiveIntegerField(default=10)
     hp_temp = models.PositiveIntegerField(default=0)
+    hp_private = models.BooleanField(default=False)
     speed = models.PositiveSmallIntegerField(default=30)
     initiative_bonus = models.SmallIntegerField(default=0)
     spell_ability = models.CharField(max_length=3, default="int")

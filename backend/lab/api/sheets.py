@@ -2,12 +2,13 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from lab.models import CharacterAbility, CharacterSheet, RoomEvent, SpellCatalogEntry
 from lab.services.dice import parse_formula
+from lab.services.health import HEALTH_FIELDS, health_hidden, owns_health, redact_health
 from lab.services.sheets import (
     ABILITIES,
     CONDITIONS,
@@ -37,6 +38,19 @@ def require_version(obj, data):
 
 class SheetSerializer(serializers.ModelSerializer):
     computed = serializers.SerializerMethodField()
+    hp_private = serializers.BooleanField(required=False, help_text='Only the player character owner may hide health from all other users, including the master.')
+    hp_hidden = serializers.SerializerMethodField()
+    can_manage_hp_privacy = serializers.SerializerMethodField()
+
+    def get_hp_hidden(self, obj) -> bool:
+        return bool(health_hidden(obj, self.context.get('user')))
+
+    def get_can_manage_hp_privacy(self, obj) -> bool:
+        return owns_health(obj, self.context.get('user'))
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        return redact_health(data) if health_hidden(obj, self.context.get('user')) else data
 
     class Meta:
         model = CharacterSheet
@@ -98,6 +112,11 @@ class SheetSerializer(serializers.ModelSerializer):
         return list(dict.fromkeys(value))
 
     def validate(self, data):
+        user = self.context.get('user')
+        if 'hp_private' in data and not owns_health(self.instance, user):
+            raise PermissionDenied('Видимость ХП меняет только владелец персонажа игрока')
+        if health_hidden(self.instance, user) and HEALTH_FIELDS & data.keys():
+            raise PermissionDenied('ХП скрыты владельцем персонажа')
         for key, lo, hi in [
             ("armor_class", 0, 50),
             ("hp_max", 1, 10000),
@@ -232,16 +251,13 @@ class EventSerializer(serializers.ModelSerializer):
 
     def get_payload(self, obj) -> dict:
         user = self.context.get('user')
-        hide = self.context.get('hide_health') and obj.character_id and (obj.character.owner_id != getattr(user, 'id', None) or obj.character.kind == 'npc')
+        hide = obj.character_id and (
+            self.context.get('hide_health') and (obj.character.owner_id != getattr(user, 'id', None) or obj.character.kind == 'npc')
+            or health_hidden(getattr(obj.character, 'sheet', None), user)
+        )
         if not hide:
             return obj.payload
-        def redact(value):
-            if isinstance(value, dict):
-                return {k: redact(v) for k, v in value.items() if k not in {'hp_current', 'hp_max', 'hp_temp', 'hp_before', 'hp_after'}}
-            if isinstance(value, list):
-                return [redact(v) for v in value]
-            return value
-        return redact(obj.payload)
+        return redact_health(obj.payload)
 
     def get_actor_name(self, obj) -> str:
         return obj.actor.first_name or "Участник"
@@ -252,7 +268,8 @@ class SheetView(APIView):
     def get(self, request, pk):
         c = campaign_for(request)
         char = controlled_character(c, request.user, pk)
-        return Response(SheetSerializer(sheet_for(char)).data)
+        return Response(SheetSerializer(sheet_for(char), context={'user': request.user}).data,
+                        headers={'Cache-Control': 'no-store'})
 
     @extend_schema(request=SheetUpdateRequest, responses=SheetSerializer)
     def patch(self, request, pk):
@@ -260,7 +277,7 @@ class SheetView(APIView):
             char = controlled_character(c, request.user, pk)
             sheet = sheet_for(char)
             require_version(sheet, request.data)
-            form = SheetSerializer(sheet, data=request.data, partial=True)
+            form = SheetSerializer(sheet, data=request.data, partial=True, context={'user': request.user})
             form.is_valid(raise_exception=True)
             form.save(version=sheet.version + 1)
             return form.data
@@ -320,7 +337,7 @@ class SheetResource(APIView):
                         "hp_max": sheet.hp_max,
                     },
                 )
-            return SheetSerializer(sheet).data
+            return SheetSerializer(sheet, context={'user': request.user}).data
 
         return mutate(request, None, op)
 
@@ -466,7 +483,7 @@ class RollView(APIView):
         return mutate(
             request,
             None,
-            lambda c: EventSerializer(perform_roll(c, request.user, request.data)).data,
+            lambda c: EventSerializer(perform_roll(c, request.user, request.data), context={'user': request.user}).data,
         )
 
 
@@ -477,6 +494,6 @@ class AbilityUse(APIView):
             request,
             None,
             lambda c: (
-                EventSerializer(use_ability(c, request.user, pk, request.data)).data
+                EventSerializer(use_ability(c, request.user, pk, request.data), context={'user': request.user}).data
             ),
         )

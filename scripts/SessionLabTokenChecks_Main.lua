@@ -155,6 +155,7 @@ local SHEETS = "/api/integrations/dmhub/sheets/"
 local SETTING = "sessionlab_token_sheets_v1"
 local POSITION = "sessionlab_token_window_v1"
 local HUD_PREFERENCES = "sessionlab_vitals_v1"
+local VITALS_Y = 30
 local HIDE_ACTION_BAR = "sessionlab_hide_builtin_actions_v1"
 local BUILTIN_ACTION_BAR = "hideactionbar"
 local COMMAND = "sltoken"
@@ -220,6 +221,29 @@ local function controlled(token)
     local ok, allowed = pcall(function() return token.canControlAsUser end)
     if ok and allowed ~= nil then return allowed end
     return token.canControl == true
+end
+
+local function syncTokenName(token, name, map)
+    if dmhub.isDM ~= true or not controlled(token) or token.isObject or token.onBoard == false
+        or (map and token.mapid ~= map) or type(name) ~= "string" or not name:match("%S") then return end
+    local readable, previous = pcall(function() return token.name end)
+    if not readable then return "\208\157\208\181 \209\131\208\180\208\176\208\187\208\190\209\129\209\140 \208\191\209\128\208\190\209\135\208\184\209\130\208\176\209\130\209\140 \209\136\209\130\208\176\209\130\208\189\208\190\208\181 \208\184\208\188\209\143 \209\130\208\190\208\186\208\181\208\189\208\176." end
+    if previous == name then return end
+    local supported, upload = pcall(function() return token.UploadToken end)
+    if not supported or type(upload) ~= "function" then
+        supported, upload = pcall(function() return token.Upload end)
+    end
+    if not supported or type(upload) ~= "function" then
+        return "\208\173\209\130\208\176 \208\178\208\181\209\128\209\129\208\184\209\143 DMHub \208\189\208\181 \208\191\208\190\208\180\208\180\208\181\209\128\208\182\208\184\208\178\208\176\208\181\209\130 \209\129\208\190\209\133\209\128\208\176\208\189\208\181\208\189\208\184\208\181 \208\184\208\188\208\181\208\189\208\184 \209\130\208\190\208\186\208\181\208\189\208\176."
+    end
+    local ok, message = pcall(function()
+        token.name = name
+        upload(token, "SessionLab: \208\184\208\188\209\143 \209\131\209\135\208\176\209\129\209\130\208\189\208\184\208\186\208\176 \209\129\208\181\209\129\209\129\208\184\208\184")
+    end)
+    if not ok then
+        pcall(function() token.name = previous end)
+        return "\208\157\208\181 \209\131\208\180\208\176\208\187\208\190\209\129\209\140 \209\129\208\190\209\133\209\128\208\176\208\189\208\184\209\130\209\140 \208\184\208\188\209\143 \209\130\208\190\208\186\208\181\208\189\208\176: " .. tostring(message)
+    end
 end
 
 local function active(menu)
@@ -587,14 +611,15 @@ end
 
 local icons = {
     skill = "ui-icons/d20.png",
-    ability = "ui-icons/ph-info-fill.png",
+    ability = "ui-icons/skills/skill_9_noBG.png",
     save = "ui-icons/module-checkmark.png",
+    spell = "ui-icons/skills/skill_453_noBG.png",
     attack = "ui-icons/skills/melee-attack-icon.png",
     settings = "ui-icons/heartclicked.png",
 }
 
 local spellIcons = {
-    magic = {nil, "#d3b6ff"}, fire = {nil, "#ff9b52"},
+    magic = {icons.spell, "#d3b6ff"}, fire = {nil, "#ff9b52"},
     frost = {nil, "#9be0ff"}, healing = {icons.settings, "#88e9b6"},
     lightning = {"ui-icons/ph-arrows-split-fill.png", "#ffdc76"},
     weapon = {icons.attack, "#f1d2a2"},
@@ -2787,7 +2812,7 @@ end
 local function iconPanel(asset, color, size)
     if asset then
         return gui.Panel{width = size, height = size, halign = "center", valign = "center",
-            bgimage = asset, bgcolor = color, interactable = false}
+            bgimage = resolveActionImage(asset), bgcolor = color, interactable = false}
     end
     return gui.Panel{
         width = size, height = size, halign = "center", valign = "center", flow = "none",
@@ -3970,7 +3995,7 @@ local function hudState()
         local preferences = dmhub.GetSettingValue(HUD_PREFERENCES)
         if type(preferences) ~= "table" then preferences = {} end
         state.hud = {context = scope, all = preferences.all ~= false,
-            hidden = type(preferences.hidden) == "table" and preferences.hidden or {}, panels = {}}
+            hidden = type(preferences.hidden) == "table" and preferences.hidden or {}, panels = {}, nameErrors = {}}
     end
     return state.hud
 end
@@ -3991,26 +4016,33 @@ local function showVitals(hud, tokenId, row)
     local token = dmhub.GetTokenById(tokenId)
     local sheet = token and token.valid and token.onBoard ~= false and token.sheet
     local hp, maxHp, ac = tonumber(row.hp_current), tonumber(row.hp_max), tonumber(row.armor_class)
-    if not sheet or not sheet.valid or not hp or not maxHp or not ac then
+    if not sheet or not sheet.valid then
         removeVitals(hud, tokenId)
         return
     end
-    local ratio = math.max(0, math.min(1, hp / math.max(1, maxHp)))
+    local hasHealth = row.hp_hidden ~= true and hp ~= nil and maxHp ~= nil
+    local hasVitals = hasHealth or ac ~= nil
+    if not hasVitals then removeVitals(hud, tokenId) return end
+    local ratio = hasHealth and math.max(0, math.min(1, hp / math.max(1, maxHp))) or 0
     local temp = math.max(0, tonumber(row.hp_temp) or 0)
-    local hpText = string.format("%.0f / %.0f", hp, maxHp)
-    local acText = "\208\154\208\148 " .. string.format("%.0f", ac)
+    local hpText = hasHealth and string.format("%.0f / %.0f", hp, maxHp) or ""
+    local acText = ac and ("\208\154\208\148 " .. string.format("%.0f", ac)) or ""
     local panel = hud.panels[tokenId]
     local function update(element)
         local fill, shield = element.data.fill, element.data.shield
         local health, armor = element.data.health, element.data.armor
         local width = math.floor(93 * ratio + 0.5)
-        local shieldWidth = math.min(93, math.floor(93 * temp / math.max(1, maxHp) + 0.5))
+        local shieldWidth = hasHealth and math.min(93, math.floor(93 * temp / math.max(1, maxHp) + 0.5)) or 0
         fill.selfStyle.width = width
         shield.selfStyle.width = shieldWidth
         fill:SetClass("collapsed", width == 0)
         shield:SetClass("collapsed", shieldWidth == 0)
         if health.text ~= hpText then health.text = hpText end
         if armor.text ~= acText then armor.text = acText end
+        element.data.healthContainer:SetClass("collapsed", not hasHealth)
+        armor:SetClass("collapsed", ac == nil)
+        element.data.barrow.selfStyle.width = hasHealth and 135 or 34
+        element.selfStyle.y = VITALS_Y
     end
     if panel and panel.valid and panel.parent == sheet then update(panel) return end
     removeVitals(hud, tokenId)
@@ -4024,17 +4056,25 @@ local function showVitals(hud, tokenId, row)
         text = hpText, interactable = false}
     local armor = gui.Label{width = 34, height = 15, fontSize = 10, textAlignment = "center",
         valign = "center", color = "#f2efff", text = acText, interactable = false}
+    local healthContainer = gui.Panel{width = 93, height = 12, valign = "center", flow = "none",
+        bgimage = "panels/square.png", bgcolor = "#2b3544", cornerRadius = 3,
+        interactable = false, fill, shield, health}
+    local barrow = gui.Panel{
+        width = 135, height = 15, flow = "horizontal", halign = "center", hpad = 4,
+        interactable = false, blocksGameInteraction = false,
+        healthContainer,
+        armor,
+    }
     panel = gui.Panel{
-        floating = true, halign = "center", valign = "bottom", y = 16, flow = "horizontal",
-        width = 135, height = 15, hpad = 4,
+        floating = true, halign = "center", valign = "bottom", y = VITALS_Y,
+        width = 143, height = 15,
         bgimage = "panels/square.png", bgcolor = "#17192be8", cornerRadius = 5,
-        interactable = false, blocksGameInteraction = false, data = {fill = fill, shield = shield, health = health, armor = armor},
+        interactable = false, blocksGameInteraction = false,
+        data = {fill = fill, shield = shield, health = health, armor = armor,
+            barrow = barrow, healthContainer = healthContainer},
         thinkTime = 0.5,
         think = function(element) if not vitalsCurrent(hud) then element:DestroySelf() end end,
-        gui.Panel{width = 93, height = 12, valign = "center", flow = "none",
-            bgimage = "panels/square.png", bgcolor = "#2b3544", cornerRadius = 3,
-            interactable = false, fill, shield, health},
-        armor,
+        barrow,
     }
     update(panel)
     hud.panels[tokenId] = panel
@@ -4042,7 +4082,7 @@ local function showVitals(hud, tokenId, row)
 end
 
 local function pollVitals(hud)
-    if not vitalsCurrent(hud) or hud.busy or not hud.all or not personalKey() then return end
+    if not vitalsCurrent(hud) or hud.busy or (not hud.all and dmhub.isDM ~= true) or not personalKey() then return end
     hud.busy = true
     hud.poll = (hud.poll or 0) + 1
     local revision, poll = hud.revision, hud.poll
@@ -4067,6 +4107,12 @@ local function pollVitals(hud)
         for _, row in ipairs(scene.targets or {}) do
             if type(row.token) == "string" and row.token ~= "" then
                 mapped[row.token] = row
+                if scene.is_dm == true then
+                    local message = syncTokenName(dmhub.GetTokenById(row.token), row.name)
+                    local failure = message and (tostring(row.name) .. ": " .. message)
+                    if failure and hud.nameErrors[row.token] ~= failure then report(message) end
+                    hud.nameErrors[row.token] = failure
+                end
                 if vitalsEnabled(hud, row.token) then
                     showVitals(hud, row.token, row)
                     keep[row.token] = true
@@ -4121,13 +4167,62 @@ local function setBuiltinActionBar(hidden)
     return true
 end
 
-local function settingsPage(menu)
+local settingsPage
+local function healthPrivacyPage(menu)
+    if not active(menu) then return end
+    local binding = sheetBinding(menu)
+    local sheet = type(binding) == "table" and id(binding.sheet)
+    if not sheet then return end
+    show(menu, "\208\151\208\176\208\179\209\128\209\131\208\182\208\176\209\142 \208\178\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\165\208\159\226\128\166", {})
+    local page = menu.page
+    local function current() return active(menu) and menu.page == page and tokenStillControlled(menu) end
+    local function back() settingsPage(menu) end
+    local function draw(value, message)
+        local rows = {label(message or (value.can_manage_hp_privacy
+            and "\208\161\208\186\209\128\209\139\209\130\209\139\208\181 \208\165\208\159 \208\178\208\184\208\180\208\184\209\130\208\181 \209\130\208\190\208\187\209\140\208\186\208\190 \208\178\209\139. \208\157\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\176 \208\180\208\181\208\185\209\129\209\130\208\178\209\131\208\181\209\130 \208\189\208\176 \209\129\208\176\208\185\209\130\208\181 \208\184 \208\178 DMHub, \208\178\208\186\208\187\209\142\209\135\208\176\209\143 \208\188\208\176\209\129\209\130\208\181\209\128\208\176."
+            or "\208\146\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140\209\142 \208\165\208\159 \209\131\208\191\209\128\208\176\208\178\208\187\209\143\208\181\209\130 \208\178\208\187\208\176\208\180\208\181\208\187\208\181\209\134 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176."), 13, "#c4b9ed")}
+        if value.can_manage_hp_privacy then
+            rows[#rows + 1] = button(value.hp_private and "\208\146\208\181\209\128\208\189\209\131\209\130\209\140 \208\190\208\177\209\139\209\135\208\189\209\131\209\142 \208\178\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\165\208\159" or "\208\161\208\186\209\128\209\139\209\130\209\140 \208\188\208\190\208\184 \208\165\208\159 \208\190\209\130 \208\190\209\129\209\130\208\176\208\187\209\140\208\189\209\139\209\133",
+                WIDTH - 20, function()
+                    if not current() then return end
+                    show(menu, "\208\161\208\190\209\133\209\128\208\176\208\189\209\143\209\142 \208\178\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\165\208\159\226\128\166", {})
+                    page = menu.page
+                    request(SHEETS .. sheet .. "/edit/", {version = value.version, hp_private = not value.hp_private},
+                        "sl-health-privacy-" .. dmhub.GenerateGuid(), function(result)
+                            if not current() then return end
+                            refreshVitals()
+                            draw(result, result.hp_private and "\208\146\208\176\209\136\208\184 \208\165\208\159 \209\129\208\186\209\128\209\139\209\130\209\139 \208\190\209\130 \208\188\208\176\209\129\209\130\208\181\209\128\208\176 \208\184 \208\180\209\128\209\131\208\179\208\184\209\133 \208\184\208\179\209\128\208\190\208\186\208\190\208\178." or "\208\146\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\165\208\159 \208\178\208\190\209\129\209\129\209\130\208\176\208\189\208\190\208\178\208\187\208\181\208\189\208\176.")
+                        end, function(error)
+                            if not current() then return end
+                            show(menu, error, {
+                                button("\208\159\209\128\208\190\208\178\208\181\209\128\208\184\209\130\209\140 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181", WIDTH - 20, function() healthPrivacyPage(menu) end),
+                                button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, back),
+                            })
+                            page = menu.page
+                        end)
+                end)
+        end
+        rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, back)
+        show(menu, "\208\146\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\165\208\159 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176", rows)
+        page = menu.page
+    end
+    request(SHEETS .. sheet .. "/", nil, nil, function(result)
+        if current() then draw(result.sheet or {}) end
+    end, function(message)
+        if current() then draw({}, message) end
+    end)
+end
+
+settingsPage = function(menu)
     if not active(menu) then return end
     menu.section = "settings"
     local hud = hudState()
     local mapped = mappedTarget(menu.scene, menu.token)
     local enabled = vitalsEnabled(hud, menu.token)
     local rows = {}
+    if sheetBinding(menu) then
+        rows[#rows + 1] = button("\208\146\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\188\208\190\208\184\209\133 \208\165\208\159", WIDTH - 20, function() healthPrivacyPage(menu) end)
+    end
     if hud.all and sheetBinding(menu) then
         rows[#rows + 1] = button(enabled and "\208\161\208\186\209\128\209\139\209\130\209\140 \208\165\208\159 \208\184 \208\154\208\148 \209\130\208\190\208\186\208\181\208\189\208\176" or "\208\159\208\190\208\186\208\176\208\183\208\176\209\130\209\140 \208\165\208\159 \208\184 \208\154\208\148 \209\130\208\190\208\186\208\181\208\189\208\176",
             WIDTH - 20, function()
@@ -4491,6 +4586,17 @@ local function enrollmentToken(token)
     return controlled(token) and not token.isObject and token.onBoard ~= false
 end
 
+local function syncEnrollmentNames(picked, targets)
+    if dmhub.isDM ~= true then return end
+    -- Enrollment results follow the submitted token order, including existing members.
+    for index, row in ipairs(targets or {}) do
+        local selected = picked[index]
+        local token = selected and dmhub.GetTokenById(selected.token)
+        local message = syncTokenName(token, row.name, selected and selected.map)
+        if message then report(message) end
+    end
+end
+
 local function rosterSearch(text)
     return text:lower():gsub("\208\129", "\209\145"):gsub("\208[\144-\175]", function(letter)
         local code = letter:byte(2)
@@ -4577,7 +4683,10 @@ local function openEnrollment(rollInitiative)
                 sending = true
                 draw(rollInitiative and "\208\148\208\190\208\177\208\176\208\178\208\187\209\143\209\142 \208\178 \208\184\208\189\208\184\209\134\208\184\208\176\209\130\208\184\208\178\209\131\226\128\166" or "\208\148\208\190\208\177\208\176\208\178\208\187\209\143\209\142 \209\130\208\190\208\186\208\181\208\189\209\139\226\128\166")
                 request(TOKEN_SCENE, payload, key, function(result)
-                    if rawget(_G, RUNTIME) == state and context() == scope and master then refreshVitals() end
+                    if rawget(_G, RUNTIME) == state and context() == scope and master then
+                        syncEnrollmentNames(picked, result.targets)
+                        refreshVitals()
+                    end
                     if not current() then return end
                     local rows, added = {}, 0
                     if rollInitiative then
