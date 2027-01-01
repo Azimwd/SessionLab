@@ -7,7 +7,7 @@
 .modal {max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .modal .form-grid {min-width:0}.modal .field input,.modal .field select,.modal .field textarea {width:100%;min-width:0}
 .classic-sheet-main {grid-column:2;grid-row:1}.classic-sheet-rail {grid-column:1;grid-row:1}
-.effect-stage {background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;min-height:0;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 180px;align-items:center;gap:24px}
+.effect-stage {background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius: var(--radius-card);min-height:0;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 180px;align-items:center;gap:24px}
 .effect-stage::before {display:none}
 .effect-stage .stage-copy {width:100%}.effect-stage .stage-copy>h2 {font-size:28px;line-height:1.25;margin:12px 0;letter-spacing:-.02em}
 .effect-stage .stage-copy>p {color:var(--muted);font-size:14px;line-height:1.65;margin-bottom:16px;max-width:65ch}

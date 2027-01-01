@@ -446,6 +446,14 @@ function Shell({ children }: { children: ReactNode }) {
             {a.campaign?.role==='dm'&&<HeaderDropdown label="Панель управления" to="/dm" items={[["/master","Стол мастера"],["/master/sheets","Листы группы"],["/dm","Управление кампанией"]]}/>}
           </nav>
           <div className="topbar-right">
+            <button
+              className="header-theme"
+              aria-label={a.theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему"}
+              title={a.theme === "dark" ? "Светлая тема" : "Тёмная тема"}
+              onClick={a.toggleTheme}
+            >
+              {a.theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             {a.session && (
               <span className="session-live">
                 <i />
@@ -481,7 +489,7 @@ function Shell({ children }: { children: ReactNode }) {
         <main key={a.cid} className="content">
           <motion.div
             key={loc.pathname}
-            initial={{ opacity: 0, y: 10 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22 }}
           >

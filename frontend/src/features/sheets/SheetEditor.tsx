@@ -13,7 +13,7 @@ import { SheetRail, SheetOverview } from './ClassicPanels';
 import { FavoriteActions, HealthHistory, TimedConditions } from '../room/SessionTools';
 
 const healthFields=['hp_max','hp_current','hp_temp','death_successes','death_failures'];
-const editable=['abilities','skills','saves','proficiency_override','armor_class',...healthFields,'hp_private','speed','initiative_bonus','spell_ability','slots','conditions','inventory','notes','background'];
+const editable=['abilities','skills','saves','proficiency_override','armor_class',...healthFields,'speed','initiative_bonus','spell_ability','slots','conditions','inventory','notes','background'];
 export default function SheetEditor({character}:{character:Json}) {
   const a=useApp();const suffix=`?campaign=${a.cid}`;
   const qc=useQueryClient();
@@ -35,22 +35,31 @@ export default function SheetEditor({character}:{character:Json}) {
     draftRef.current=next;setDraft(next);
   },[query.data]);
   useEffect(()=>{if(!dirty)return;const fn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',fn);return()=>window.removeEventListener('beforeunload',fn);},[dirty]);
-  const save=useMutation({mutationFn:(snapshot:Json)=>request(`/characters/${character.id}/sheet/${suffix}`,'PATCH',{version:snapshot.version,...Object.fromEntries(editable.filter(k=>snapshot[k]!==undefined&&(!healthFields.includes(k)||!query.data?.hp_hidden)&&(k!=='hp_private'||query.data?.can_manage_hp_privacy)).map(k=>[k,snapshot[k]]))}),onSuccess:(r,snapshot)=>{
+  const save=useMutation({mutationFn:(snapshot:Json)=>request(`/characters/${character.id}/sheet/${suffix}`,'PATCH',{version:snapshot.version,...Object.fromEntries(editable.filter(k=>snapshot[k]!==undefined&&(!healthFields.includes(k)||!query.data?.hp_hidden)).map(k=>[k,snapshot[k]]))}),onSuccess:(r,snapshot)=>{
     qc.setQueryData([`/characters/${character.id}/sheet/${suffix}`],r);
     const current=draftRef.current!;
     const changed=editable.some(key=>JSON.stringify(current[key])!==JSON.stringify(snapshot[key]));
     const next=changed?{...current,version:r.version}:r;
     draftRef.current=next;setDraft(next);setDirty(changed);a.refresh();
   },onError:()=>query.refetch()});
+  const privacy=useMutation({mutationFn:({hidden,version}:{hidden:boolean;version:number})=>request(`/characters/${character.id}/sheet/${suffix}`,'PATCH',{version,hp_private:hidden}),onSuccess:(r,snapshot)=>{
+    const current=draftRef.current;
+    if(current){
+      const changed=editable.some(key=>JSON.stringify(current[key])!==JSON.stringify(r[key]));
+      const next=changed?{...current,hp_private:r.hp_private,version:current.version===snapshot.version?r.version:current.version}:r;
+      draftRef.current=next;setDraft(next);setDirty(changed);
+    }
+    qc.setQueryData([`/characters/${character.id}/sheet/${suffix}`],r);a.refresh();
+  },onError:()=>query.refetch()});
   const stale=!!(dirty&&draft&&query.data&&query.data.version!==draft.version);
   const valid=!!draft&&Object.values(draft.abilities).every(v=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=30)
     &&(query.data?.hp_hidden||(draft.hp_current>=0&&draft.hp_current<=draft.hp_max&&draft.hp_max>=1))
     &&Object.values(draft.slots).every(v=>{const slot=v as Json;return Number.isInteger(slot.max)&&Number.isInteger(slot.used)&&slot.used>=0&&slot.used<=slot.max&&slot.max<=20;});
   useEffect(()=>{
-    if(!dirty||!draft||!valid||stale||save.isPending||save.isError)return;
+    if(!dirty||!draft||!valid||stale||save.isPending||save.isError||privacy.isPending)return;
     const timer=window.setTimeout(()=>save.mutate(draftRef.current!),650);
     return()=>window.clearTimeout(timer);
-  },[draft,dirty,valid,stale,save.isPending,save.isError]);
+  },[draft,dirty,valid,stale,save.isPending,save.isError,privacy.isPending]);
   const roll=useMutation({mutationFn:(body:Json)=>request(`/room/rolls/${suffix}`,'POST',{character:character.id,mode,visibility,...body}),onSuccess:(r)=>{setResult(r);a.refresh();}});
   const cast=useMutation({mutationFn:({item,level,trigger=false,attackMode,effects,effect_target}:{item:Json;level:number;trigger?:boolean;attackMode?:string;effects?:string[];effect_target?:number})=>request(`/abilities/${item.id}/use/${suffix}`,'POST',{slot_level:level,trigger,...(attackMode?{mode:attackMode}:{}),...(effects?{effects}:{}),...(effect_target?{effect_target}:{}),visibility}),onSuccess:(r)=>{setResult(r);a.refresh();actions.refetch();},onError:(e)=>a.notify(e.message)});
   const prepareCast=(args:{item:Json;level:number;trigger?:boolean;attackMode?:string})=>{
@@ -60,7 +69,7 @@ export default function SheetEditor({character}:{character:Json}) {
   const set=(key:string,value:unknown)=>{const next={...draftRef.current!,[key]:value};draftRef.current=next;setDraft(next);setDirty(true);if(save.isError)save.reset();};
   if(query.isPending || !draft) return query.error?<ErrorBox error={query.error} retry={()=>query.refetch()}/>:<Loading/>;
   if(query.error)return <ErrorBox error={query.error} retry={()=>query.refetch()}/>;
-  const sh=query.data!, busy=roll.isPending||cast.isPending||resource.isPending;
+  const sh=query.data!, busy=roll.isPending||cast.isPending||resource.isPending||privacy.isPending;
   const blocked=dirty||!a.sid||busy;
   const disabledReason=dirty?'Изменения листа сохраняются, подождите немного.':!a.sid?'В кампании нет активной сессии. Мастер должен начать сессию.':busy?'Дождитесь завершения предыдущего действия.':'';
   const rollCheck=(kind:string,key?:string)=>roll.mutate({kind,key});
@@ -70,7 +79,7 @@ export default function SheetEditor({character}:{character:Json}) {
     {effectCast&&<AttackEffectsCast item={effectCast.item} level={character.level} onClose={()=>setEffectCast(null)} onConfirm={(effects,effect_target)=>{cast.mutate({...effectCast,effects,effect_target});setEffectCast(null);}}/>}
     {!a.sid && <p className="save-callout">Лист можно заполнять сейчас. Броски доступны после начала сессии.</p>}
     {dirty && <div className={`save-bar ${stale?'conflict':''}`} role="status"><span>{stale?'Лист изменился в другом окне. Загрузите актуальную версию.':save.isError?'Не удалось сохранить. Правки остались на этом устройстве.':!valid?'Проверьте значения листа: характеристики, хиты и ячейки.':save.isPending?'Сохраняем изменения…':'Сохраним изменения автоматически…'}</span>{save.isError&&!stale&&<Button variant="secondary" onClick={()=>save.mutate(draftRef.current!)}>Повторить</Button>}{stale&&<Button variant="secondary" onClick={()=>setConfirm('discard')}>Загрузить актуальный лист</Button>}</div>}
-    {(save.error||roll.error||cast.error||resource.error) && <ErrorBox error={save.error||roll.error||cast.error||resource.error}/>}
+    {(save.error||privacy.error||roll.error||cast.error||resource.error) && <ErrorBox error={save.error||privacy.error||roll.error||cast.error||resource.error}/>}
     <div className="classic-sheet-layout">
       <div className="classic-sheet-main">
         <Card className="classic-health-panel">
@@ -80,7 +89,7 @@ export default function SheetEditor({character}:{character:Json}) {
             <div className="hp-controls"><Field label="Количество"><input aria-label="Изменение хитов" type="number" min={0} max={10000} value={amount} onChange={e=>setAmount(Number(e.target.value))}/></Field><Button variant="danger" disabled={dirty||busy||amount<0||!Number.isInteger(amount)} onClick={()=>resource.mutate('damage')}>Урон</Button><Button variant="secondary" disabled={dirty||busy||amount<0||!Number.isInteger(amount)} onClick={()=>resource.mutate('heal')}>Лечение</Button><Button variant="ghost" disabled={dirty||busy} onClick={()=>resource.mutate('temporary')}>Временные хиты</Button></div>
             <div className="classic-health-foot"><span>Спасброски от смерти · успехи {sh.death_successes}/3 · провалы {sh.death_failures}/3</span><Button variant="ghost" disabled={blocked||sh.hp_current!==0||sh.death_failures>=3||sh.death_successes>=3} onClick={()=>rollCheck('death')}>Бросить</Button></div>
           </>}
-          {sh.can_manage_hp_privacy&&<div className="classic-health-privacy"><label className="check-line"><input type="checkbox" checked={!!draft.hp_private} disabled={save.isPending} onChange={e=>set('hp_private',e.target.checked)}/> Скрыть мои ХП от остальных</label><p className="muted">Текущие, максимальные и временные ХП будут видны только вам — на сайте и в DMHub. Мастер и другие игроки их не увидят.</p></div>}
+          {sh.can_manage_hp_privacy&&<div className="classic-health-privacy"><label className="check-line"><input type="checkbox" checked={privacy.isPending?!!privacy.variables?.hidden:!!sh.hp_private} disabled={save.isPending||busy} onChange={e=>privacy.mutate({hidden:e.target.checked,version:sh.version})}/> Скрыть мои ХП от остальных</label><p className="muted" role="status">{privacy.isPending?'Сохраняем видимость ХП…':sh.hp_private?'Ваши ХП скрыты от мастера и остальных игроков. Вы продолжаете видеть их.':'Текущие, максимальные и временные ХП будут видны только вам — на сайте и в DMHub. Мастер и другие игроки их не увидят.'}</p></div>}
         </Card>
     <FavoriteActions character={character.id} items={actions.data||[]} sheet={sh} disabled={blocked} onUse={(item,level)=>prepareCast({item,level})}/>
     <TimedConditions character={character.id} sheet={sh} disabled={dirty||busy}/>

@@ -177,7 +177,7 @@ export default function Dashboard() {
         </div>
         <div className="section-title">
           <h2>
-            Перед началом сессии <span>01 — PREPARE</span>
+            Перед началом сессии <span className="section-caption">01 — PREPARE</span>
           </h2>
         </div>
         <div className="grid two">

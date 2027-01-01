@@ -1,6 +1,7 @@
 -- SessionLab sheet for the DMHub editor. Check the last line before saving.
 local URL="https://sessionlab.up.railway.app"
 local TOKEN="PASTE_PERSONAL_SHEET_TOKEN_HERE"
+-- @include SessionLabConnection_Source.lua
 local previous=rawget(_G,"SLsheet")
 if previous then previous.on=false if previous.window then pcall(function() previous.window:DestroySelf() end) end end
 local S={on=false,run=0,tab="stats",page=1,level={},amount=5,msg="/slsheet start"}
@@ -41,9 +42,27 @@ local skills={{"acrobatics","Акробатика"},{"animal_handling","Живо
 local function signed(n) return string.format("%+g",tonumber(n) or 0) end
 local draw,refresh,startSheet,openWindow
 local beginEdit,editorUI,actionListUI,write,confirmAction,catalogUI,openCatalog,actionCard,framed,prepareEffectsCast
+local function acceptHiddenHealth(data,requestedId)
+ local incoming=data.sheet
+ local current=S.data and S.data.sheet
+ if S.id~=requestedId or not current or type(incoming)~="table" or incoming.hp_hidden~=true then return end
+ if tonumber(incoming.version) and tonumber(current.version) and incoming.version<current.version then return end
+ local changed=current.hp_hidden~=true
+ for _,value in ipairs({current,S.editor and S.editor.kind~="action" and S.editor.value or {}}) do
+  for _,key in ipairs({"hp_current","hp_max","hp_temp","death_successes","death_failures"}) do
+   if value[key]~=nil then changed=true value[key]=nil end
+  end
+  value.hp_hidden=true value.hp_private=true value.can_manage_hp_privacy=false
+ end
+ current.version=incoming.version or current.version
+ if changed then S.typing=false S.renderedData=false draw() end
+end
 local function api(path,body,done,requestKey,onError)
  local run=S.run
- local h={Authorization="Bearer "..TOKEN,Accept="application/json"}
+ local requestedId=S.id
+ local key=connection.get(URL,TOKEN)
+ if not key then S.busy=false S.msg="Подключите личный ключ через /slconnect" draw() return end
+ local h={Authorization="Bearer "..key,Accept="application/json"}
  local f
  if body then f=net.Post else f=net.Get end
  if type(f)~="function" then if body then S.busy=false end S.msg="HTTP недоступен" draw() return end
@@ -61,9 +80,10 @@ local function api(path,body,done,requestKey,onError)
  o.success=function(raw)
   if not active() then return end
   finished=true
-  if not body and S.busy then if onError then onError() end return end
   if body then S.busy=false end
   local ok,r=pcall(function() return type(raw)=="table" and raw or dmhub.FromJson(raw) end)
+  if not body and ok and type(r)=="table" and type(r.data)=="table" then acceptHiddenHealth(r.data,requestedId) end
+  if not body and S.busy then if onError then onError() end return end
   if ok and type(r)=="table" and type(r.data)=="table" then
    local applied,err=pcall(done,r.data)
    if not applied then S.msg="Ошибка обработки: "..tostring(err):sub(1,150) draw() end
@@ -94,7 +114,9 @@ local function api(path,body,done,requestKey,onError)
  if not ok then fail("Ошибка отправки: "..tostring(e)) end
 end
 refresh=function()
- if not S.on or S.busy or S.typing or S.pendingWrite then return end
+ if not S.on then return end
+ -- Keep receiving privacy changes while ordinary editor refreshes are paused.
+ if not S.id and (S.busy or S.typing or S.pendingWrite) then return end
  if not S.id then
   api(base,nil,function(d)
    S.list=d.characters or {} S.folders=d.folders or {} S.msg="Выберите персонажа" draw()
@@ -104,15 +126,12 @@ refresh=function()
   local id=S.id
   api(base..string.format("%d",id).."/",nil,function(d)
    if S.id~=id then return end
+   local current=S.data and S.data.sheet
+   if d.sheet and current and tonumber(d.sheet.version) and tonumber(current.version) and d.sheet.version<current.version then return end
    if S.editor then
-    if d.sheet and d.sheet.hp_hidden and not S.editor.value.hp_hidden then
-     for _,key in ipairs({"hp_current","hp_max","hp_temp","death_successes","death_failures"}) do S.editor.value[key]=nil end
-     S.editor.value.hp_hidden=true S.editor.value.can_manage_hp_privacy=false
-     S.data=d draw()
-    end
     return
    end
-   if S.typing then return end
+   if S.typing or S.pendingWrite then return end
    if d.sheet then normalizeSlots(d.sheet) end
    local function signature(value)
     if not value or not value.sheet then return "" end
@@ -569,11 +588,18 @@ startSheet=function(cmd)
  if cmd=="stop" then S.on=false S.run=S.run+1 S.busy=false S.msg="Остановлен" draw() return end
  if cmd=="refresh" then refresh() return end
  if S.on then return end
- if #TOKEN < 10 or TOKEN:sub(1,6)=="PASTE_" then S.msg="Вставьте личный ключ в TOKEN" draw() return end
+ if not connection.get(URL,TOKEN) then S.msg="Подключите личный ключ через /slconnect" draw() connection.open(URL) return end
  S.on=true S.run=S.run+1 S.msg="Подключение..." draw() local run=S.run refresh()
- local function tick() if not S.on or run~=S.run then return end if not S.busy then refresh() end dmhub.Schedule(REFRESH_INTERVAL,tick) end
+ local function tick() if not S.on or run~=S.run then return end refresh() dmhub.Schedule(REFRESH_INTERVAL,tick) end
  dmhub.Schedule(REFRESH_INTERVAL,tick)
 end
+connection.onChange("sheets",URL,function()
+ local restart=S.on or S.window~=nil
+ S.on=false S.run=S.run+1 S.busy=false S.pendingWrite=nil S.editor=nil S.confirm=nil
+ S.id=nil S.data=nil S.list=nil S.folders=nil S.result=nil S.damageEvent=nil S.typing=false S.renderedData=false
+ S.sceneSiblings=nil S.sceneName=nil S.catalog=nil S.msg="Подключение изменено"
+ if restart then startSheet("start") else draw() end
+end)
 Commands.slsheet=function(cmd)
  if cmd==nil or cmd=="" or cmd=="start" or cmd=="open" then openWindow() else startSheet(cmd) end
 end

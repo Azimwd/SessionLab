@@ -14,14 +14,14 @@
 .session-inline-form {display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:16px}
 .session-inline-form .field {flex:1;min-width:130px;margin:0}.session-inline-form .field:first-child {flex:2}
 .session-inline-form .field>input,.session-inline-form select {width:100%}
-.concentration-reminder {padding:16px;background:var(--accent-bg);border-radius:12px;margin-top:12px}
+.concentration-reminder {padding:16px;background:var(--accent-bg);border-radius: var(--radius-card);margin-top:12px}
 .concentration-reminder p {margin:8px 0 12px}
 .session-favorites {margin:20px 0;padding:16px 0;border-top:1px solid var(--border)}
 .session-favorites h3 {display:flex;align-items:center;gap:8px;margin:0;font-size:15px}
 .favorite-actions {display:flex;flex-wrap:wrap;gap:8px}.favorite-actions kbd {font:inherit;color:var(--muted);font-size:11px;margin-left:10px;white-space:nowrap}
 .favorite-setting {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border)}
 .favorite-setting>label {display:flex;align-items:center;gap:10px;flex:1}.favorite-setting .field {margin:0;max-width:220px}
-.favorite-settings {margin-top:16px}.encounter-row {border:1px solid var(--border);border-radius:12px;padding:16px;margin:18px 0;min-width:0}.encounter-row legend {padding:0 8px;font-weight:700}
+.favorite-settings {margin-top:16px}.encounter-row {border:1px solid var(--border);border-radius: var(--radius-card);padding:16px;margin:18px 0;min-width:0}.encounter-row legend {padding:0 8px;font-weight:700}
 .sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:700px) {
  .session-facts {grid-template-columns:minmax(0,1fr)}

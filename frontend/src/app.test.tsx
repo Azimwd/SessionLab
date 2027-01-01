@@ -260,6 +260,14 @@ describe("Connected routes", () => {
       screen.getByRole("button", { name: "Открыть мою карточку" }),
     ).toBeEnabled();
   });
+  it("switches theme from the header and saves it to the profile", async () => {
+    mount("/");
+    await screen.findByRole("heading", { name: "Кампании" });
+    fireEvent.click(screen.getByRole("button", { name: "Включить тёмную тему" }));
+    await waitFor(() => expect(user.theme).toBe("dark"));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("button", { name: "Включить светлую тему" })).toBeEnabled();
+  });
   it("saves theme and reduced motion using profile API", async () => {
     mount("/profile");
     await screen.findByRole("heading", { name: "Мой профиль" });
@@ -466,6 +474,36 @@ it('lets the owner hide HP from others while keeping their own health controls',
   expect(screen.getByRole('meter',{name:'Текущие хиты'})).toHaveAttribute('aria-valuenow','10');
   expect(screen.getByRole('button',{name:'Урон'})).toBeVisible();
   await waitFor(()=>expect(privacy).toBeChecked());
+});
+it('saves health privacy immediately even when another sheet field is invalid',async()=>{
+  mount('/sheet');
+  const score=await screen.findByRole('spinbutton',{name:'Значение: Сила'});
+  fireEvent.change(score,{target:{value:'0'}});
+  fireEvent.click(screen.getByRole('checkbox',{name:'Скрыть мои ХП от остальных'}));
+  await waitFor(()=>expect(mutation).toMatchObject({url:'/characters/1/sheet/?campaign=1',body:{version:1,hp_private:true}}));
+  expect(Object.keys(mutation!.body as object).sort()).toEqual(['hp_private','version']);
+  await screen.findByText('Ваши ХП скрыты от мастера и остальных игроков. Вы продолжаете видеть их.');
+  expect(screen.getByRole('spinbutton',{name:'Значение: Сила'})).toHaveValue(0);
+  expect(screen.getByRole('checkbox',{name:'Скрыть мои ХП от остальных'})).toBeChecked();
+});
+it('persists health privacy when the owner immediately leaves the sheet',async()=>{
+  mount('/sheet');
+  fireEvent.click(await screen.findByRole('checkbox',{name:'Скрыть мои ХП от остальных'}));
+  fireEvent.click(screen.getByRole('navigation',{name:'Навигация по игре'}).querySelector('a[href="/room"]')!);
+  await screen.findByRole('heading',{name:'Игровая комната'});
+  await waitFor(()=>expect(sheetState.hp_private).toBe(true));
+});
+it('returns the privacy checkbox to the confirmed value when saving fails',async()=>{
+  const transport=vi.mocked(globalThis.fetch).getMockImplementation()!;
+  vi.mocked(globalThis.fetch).mockImplementation(async(input,init)=>{
+    if(String(input).includes('/characters/1/sheet/')&&init?.method==='PATCH')return new Response(JSON.stringify({error:{detail:'Лист изменился. Повторите настройку.'}}),{status:409});
+    return transport(input,init);
+  });
+  mount('/sheet');
+  fireEvent.click(await screen.findByRole('checkbox',{name:'Скрыть мои ХП от остальных'}));
+  await screen.findByText('Лист изменился. Повторите настройку.');
+  expect(screen.getByRole('checkbox',{name:'Скрыть мои ХП от остальных'})).not.toBeChecked();
+  expect(sheetState.hp_private).toBe(false);
 });
 it('removes cached private HP from the master sheet and saves other stats without health fields',async()=>{
   mount('/sheet');

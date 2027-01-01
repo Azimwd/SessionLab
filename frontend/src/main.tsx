@@ -24,3 +24,4 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 import "./features/sheets/sheets.css";
 import "./features/sheets/classic.css";
 import "./responsive.css";
+import "./paper.css";

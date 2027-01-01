@@ -1,6 +1,7 @@
 -- SessionLab room / initiative. Personal token only. ASCII installable file is generated.
 local URL="https://sessionlab.up.railway.app"
 local TOKEN="PASTE_PERSONAL_SHEET_TOKEN_HERE"
+-- @include SessionLabConnection_Source.lua
 local INTERVAL=5
 local old=rawget(_G,"SessionLabRoomRuntime")
 if old then old.active=false if old.window then old.window:DestroySelf() end end
@@ -50,7 +51,9 @@ local function http(path,body,key,done,failed)
   if not active() or run~=S.run then return end
   failed(err)
  end
- local opts={url=URL..path,headers={Authorization="Bearer "..TOKEN,Accept="application/json"}}
+ local personal=connection.get(URL,TOKEN)
+ if not personal then fail("Подключите личный ключ через /slconnect") return end
+ local opts={url=URL..path,headers={Authorization="Bearer "..personal,Accept="application/json"}}
  opts.success=function(raw)
   if finished then return end
   if not active() or run~=S.run then return end
@@ -588,16 +591,25 @@ end
 
 start=function()
  if S.active then return end
- if #TOKEN<32 or TOKEN:sub(1,6)=="PASTE_" then status("Вставьте личный ключ в TOKEN") return end
+ if not connection.get(URL,TOKEN) then status("Подключите личный ключ через /slconnect") connection.open(URL) return end
  S.active=true S.run=S.run+1 S.reading=false S.sceneReading=false local run=S.run
  refresh()
  local function tick()
   if not active() or S.run~=run then return end
-  if not S.pending then refresh() end
+  refresh()
   dmhub.Schedule(INTERVAL,tick)
  end
  dmhub.Schedule(INTERVAL,tick)
 end
+connection.onChange("room",URL,function()
+ local restart=S.active or S.window~=nil
+ S.active=false S.run=S.run+1 S.reading=false S.sceneReading=false S.pending=nil
+ S.data=nil S.hash=nil S.scene=nil S.sceneHash=nil S.sceneEdit=nil S.confirm=nil S.damageSource=nil
+ S.setup=false S.setupHost=nil S.selected={} S.counts={} S.folders={} S.draft={name="",bonus="0",count="1"}
+ resetDamage()
+ draw()
+ if restart then start() end
+end)
 openWindow=function()
  if S.window then return end
  if not buildWindow() then return end

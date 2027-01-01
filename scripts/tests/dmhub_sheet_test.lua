@@ -316,11 +316,27 @@ press("Скрыть мои ХП от остальных")
 assert(lastPost.data.hp_private==true and fixture.sheet.hp_private)
 assert(find(modal,"Вернуть обычную видимость ХП"))
 -- A master receives no health numbers, including in a resource form.
+local oldVisible=copy(fixture)
+holdGet=true press("Обновить")
+local oldHealthRead=heldGet
+holdGet=false
+state.typing=true
 fixture.sheet.can_manage_hp_privacy=false fixture.sheet.hp_hidden=true
 fixture.sheet.version=fixture.sheet.version+1
 for _,key in ipairs({"hp_current","hp_max","hp_temp","death_successes","death_failures"}) do fixture.sheet[key]=nil end
 press("Обновить")
 assert(find(modal,"ХП скрыты владельцем персонажа") and not find(modal,"Вернуть обычную видимость ХП"))
+assert(state.data.sheet.hp_current==nil and state.typing==false, "Typing prevented health redaction")
+oldHealthRead.success({data=oldVisible})
+assert(state.data.sheet.hp_hidden and state.data.sheet.hp_current==nil, "A late old reply restored hidden health")
+-- A pending write must not block a fresh privacy response either.
+fixture.sheet.hp_hidden=false fixture.sheet.hp_private=false fixture.sheet.hp_current=25 fixture.sheet.hp_max=40
+fixture.sheet.version=fixture.sheet.version+1 press("Обновить")
+state.busy=true
+fixture.sheet.hp_hidden=true fixture.sheet.hp_private=true fixture.sheet.hp_current=nil fixture.sheet.hp_max=nil
+fixture.sheet.version=fixture.sheet.version+1 runDue()
+assert(state.data.sheet.hp_hidden and state.data.sheet.hp_current==nil, "A write in flight blocked health privacy")
+state.busy=false press("Обновить")
 press("Редактировать боевые ресурсы")
 assert(not find(modal,"Текущие хиты") and not find(modal,"Максимальные хиты"))
 formInput("Скорость","45") press("Сохранить")

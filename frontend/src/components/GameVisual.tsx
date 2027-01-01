@@ -27,7 +27,7 @@ export default function GameVisual({
         key={round?.id || "idle"}
         labels={order.map(String)}
         colors={order.map((n) =>
-          n === 0 ? "#24A88A" : red.has(n) ? "#CB6377" : "#333747",
+          n === 0 ? "#476b53" : red.has(n) ? "#a65452" : "#343430",
         )}
         index={r.wheel_index ?? 0}
         duration={duration}
@@ -217,7 +217,7 @@ function Wheel({
         animate={{ rotate: 1800 - index * step }}
         transition={{ duration, ease: [0.1, 0.7, 0.08, 1] }}
       >
-        <circle cx="180" cy="180" r="177" fill="#282E3B" />
+        <circle cx="180" cy="180" r="177" fill="#45433d" />
         {labels.map((l, i) => {
           const a = i * step - 90 - step / 2,
             b = a + step;
@@ -251,18 +251,18 @@ function Wheel({
           cx="180"
           cy="180"
           r={roulette ? 116 : 60}
-          fill="#242939"
+          fill="#292928"
           stroke="#ffffff25"
           strokeWidth="2"
         />
-        <circle cx="180" cy="180" r="32" fill="#F8F8FC" />
+        <circle cx="180" cy="180" r="32" fill="#f4f1e9" />
         <text
           x="180"
           y="186"
           textAnchor="middle"
           fontSize="18"
           fontWeight="800"
-          fill="#695CF5"
+          fill="#262522"
         >
           SL
         </text>
