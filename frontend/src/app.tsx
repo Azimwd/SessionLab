@@ -503,7 +503,7 @@ function HeaderDropdown({label,to,items}:{label:string;to:string;items:[string,s
   const location=useLocation();
   useEffect(()=>setOpen(false),[location.pathname]);
   const active=items.some(([path])=>location.pathname===path);
-  return <div className="header-dropdown" onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
+  return <div className="header-dropdown" onMouseLeave={()=>setOpen(false)} onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
     <NavLink to={to} className={active?'active':''}>{label}</NavLink>
     <button type="button" aria-label={`Открыть меню «${label}»`} aria-expanded={open} onClick={()=>setOpen(!open)}><ChevronDown size={14}/></button>
     {open&&<div className="header-dropdown-panel">{items.map(([path,title])=><NavLink key={path} to={path} onClick={()=>setOpen(false)}>{title}</NavLink>)}</div>}

@@ -43,7 +43,8 @@ def token_row(target, user, master, game):
     char = target.sheet_character
     if target.uses_sheet and (master or char.kind == 'player' and char.owner_id == user.pk):
         sheet = target_sheet(target)
-        data.update(sheet=char.pk, armor_class=sheet.armor_class)
+        data.update(sheet=char.pk, armor_class=sheet.armor_class, conditions=sheet.conditions,
+                    condition_durations=sheet.condition_durations, concentration_pending=sheet.concentration_pending)
         if health_hidden(sheet, user):
             data['hp_hidden'] = True
         else:

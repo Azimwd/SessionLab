@@ -8,6 +8,7 @@ import DiceTray from '../features/room/DiceTray';
 import Initiative from '../features/room/Initiative';
 import Scene from '../features/room/Scene';
 import { RollResult } from '../features/room/RollResult';
+import { ConnectionDiagnostics } from '../features/room/SessionTools';
 
 export default function Room() {
   const a=useApp();
@@ -47,6 +48,7 @@ export default function Room() {
   };
   return <><Header eyebrow={a.masterMode?'ПРОСТРАНСТВО МАСТЕРА':'ВАША ГРУППА · ОБЩИЙ СТОЛ'} title={a.masterMode?'Стол мастера':'Игровая комната'} subtitle={`${a.campaign?.name} · ${state.data?.session?.name || 'Сессия ещё не началась'}`} action={<Link className="button secondary" to={a.masterMode?'/dm':'/sheet'}>{a.masterMode?'Управление сессией':'Мой персонаж'} <ArrowUpRight size={16}/></Link>}/>
     <div className="room-banner"><Radio size={18}/><span>Общий стол: броски, хиты и порядок ходов обновляются у участников автоматически.</span><Badge tone={a.connection==='live'?'green':'amber'}>{a.connection==='live'?'На связи':'Переподключение'}</Badge></div>
+    <ConnectionDiagnostics/>
     {!state.data?.session && <Card><Empty title="Собираемся за столом" text={a.masterMode?'Создайте и начните сессию в управлении. Листы персонажей можно заполнить уже сейчас.':'Мастер скоро начнёт сессию. Пока можно подготовить персонажа.'} action={<Link className="button" to={a.masterMode?'/dm':'/sheet'}>{a.masterMode?'Открыть управление':'Заполнить лист'}</Link>}/></Card>}
     <div className="section-title spacer room-table-heading"><h2><Users size={19}/> За столом</h2><div className="room-table-tools">{!!tableFolders.length&&<select aria-label="Папка за столом" value={String(selectedFolder?.id||'')} onChange={e=>setFolderFilter(e.target.value)}>{tableFolders.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select>}{a.masterMode&&<>{selectedFolder?.id!=='scene-npcs'&&<Button variant="secondary" disabled={visibility.isPending||!selectedFolder} onClick={()=>setVisibility({scope:'folder',folder:selectedFolder.id,visible:!selectedFolder.visible_to_players})}>{selectedFolder?.visible_to_players?<><EyeOff size={15}/> Скрыть папку от игроков</>:<><Eye size={15}/> Показать папку игрокам</>}</Button>}<Button variant="ghost" disabled={visibility.isPending} onClick={()=>setVisibility({scope:'table',visible:!tableVisible})}>{tableVisible?'Скрыть весь стол':'Показать весь стол'}</Button></>}<Badge>{a.masterMode&&!tableVisible?'Весь стол скрыт':`${displayed.length} персонажей`}</Badge></div></div>
     {sceneVisibility.error&&<ErrorBox error={sceneVisibility.error}/>}

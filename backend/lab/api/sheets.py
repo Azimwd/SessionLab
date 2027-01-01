@@ -55,7 +55,7 @@ class SheetSerializer(serializers.ModelSerializer):
     class Meta:
         model = CharacterSheet
         exclude = ["created_at", "updated_at"]
-        read_only_fields = ["id", "character", "version", "combat_turn"]
+        read_only_fields = ["id", "character", "version", "combat_turn", "concentration_pending"]
 
     def get_computed(self, obj) -> dict:
         return computed(obj)
@@ -112,6 +112,14 @@ class SheetSerializer(serializers.ModelSerializer):
         return list(dict.fromkeys(value))
 
     def validate(self, data):
+        from lab.services.session_tools import validate_durations
+        conditions = data.get('conditions', self.instance.conditions)
+        if 'condition_durations' in data:
+            validate_durations(data['condition_durations'], conditions)
+        elif 'conditions' in data:
+            data['condition_durations'] = {k: v for k, v in self.instance.condition_durations.items() if k in conditions}
+        if 'Концентрация' not in conditions:
+            data['concentration_pending'] = False
         user = self.context.get('user')
         if 'hp_private' in data and not owns_health(self.instance, user):
             raise PermissionDenied('Видимость ХП меняет только владелец персонажа игрока')
@@ -291,6 +299,8 @@ class SheetResource(APIView):
         def op(c):
             char = controlled_character(c, request.user, pk)
             sheet = sheet_for(char)
+            from lab.services.session_tools import health_snapshot, record_health
+            before = health_snapshot(sheet)
             verb, amount = request.data.get("action"), request.data.get("amount", 0)
             if type(amount) is not int or not 0 <= amount <= 10000:
                 raise ValidationError("Количество: целое число от 0 до 10000")
@@ -314,8 +324,12 @@ class SheetResource(APIView):
                 sheet.slots = {k: {**v, "used": 0} for k, v in sheet.slots.items()}
             else:
                 raise ValidationError("Неизвестное действие")
+            if verb == 'damage' and amount > 0 and 'Концентрация' in sheet.conditions:
+                sheet.concentration_pending = True
             sheet.version += 1
             sheet.save()
+            if verb in ('damage', 'heal', 'temporary'):
+                record_health(c, request.user, sheet, before, verb)
             s = c.sessions.filter(status="active").first()
             if s:
                 event(

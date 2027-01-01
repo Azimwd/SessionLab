@@ -1,4 +1,5 @@
 from lab.api.dmhub_scene import NativeScene, NativeSceneCommand
+from lab.api.session_tools import SessionTools, NativeSessionTools
 from lab.api.dmhub_tokens import NativeTokenScene
 from django.contrib import admin
 from django.urls import path, include
@@ -33,6 +34,8 @@ for prefix, view, base in [
 ]:
     router.register(prefix, view, basename=base)
 urlpatterns = [
+    path("api/session-tools/", SessionTools.as_view()),
+    path("api/integrations/dmhub/session-tools/", NativeSessionTools.as_view()),
     path("api/integrations/dmhub/token-scene/", NativeTokenScene.as_view()),
     path("api/integrations/dmhub/scene/", NativeScene.as_view()),
     path("api/integrations/dmhub/scene/commands/", NativeSceneCommand.as_view()),

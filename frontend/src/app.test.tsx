@@ -254,7 +254,7 @@ describe("Connected routes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Открыть меню «Инструменты»" }));
     fireEvent.click(screen.getByRole("link", { name: "Эффекты" }));
     expect(
-      await screen.findByRole("heading", { name: "Пусть случится история." }),
+      await screen.findByRole("heading", { name: "Эффекты сессии" }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Открыть мою карточку" }),
@@ -356,6 +356,7 @@ it('filters initiative setup and group sheets using real campaign folders',async
 it('opens compact header menus and routes the management label to campaign settings',async()=>{
   campaign.role='dm';mount('/room');
   await screen.findByRole('heading',{name:'Игровая комната'});
+  fireEvent.mouseEnter(screen.getByRole('button',{name:'Открыть меню «Панель управления»'}).parentElement!);
   fireEvent.click(screen.getByRole('button',{name:'Открыть меню «Панель управления»'}));
   const nav=screen.getByRole('navigation',{name:'Навигация по игре'});
   expect(within(nav).getByRole('link',{name:'Стол мастера'})).toBeVisible();

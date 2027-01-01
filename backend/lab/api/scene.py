@@ -10,6 +10,7 @@ from lab.services.sheets import active_session, sheet_for, event
 from lab.services.scene_instances import clone_scene_npc, retire_scene_npc
 from lab.services.dice import d20
 from lab.services.health import health_hidden, redact_health
+from lab.services.session_tools import health_snapshot, record_health
 from .common import campaign_for, is_dm, mutate
 from .sheets import require_version
 
@@ -201,6 +202,9 @@ def update_target(c, user, pk, data):
         if t.uses_sheet:
             sh = target_sheet(t)
             sh.conditions = values
+            sh.condition_durations = {k: v for k, v in sh.condition_durations.items() if k in values}
+            if 'Концентрация' not in values:
+                sh.concentration_pending = False
             sh.version += 1
             sh.save()
         else:
@@ -239,6 +243,7 @@ class SceneTargetDetail(APIView):
 def apply_healing(row, campaign, user, amount, *, emit_event=True):
     """Healing ignores damage defenses and temporary HP; saved roll is authoritative."""
     t = row.target
+    health_before = health_snapshot(target_sheet(t) if t.uses_sheet else t)
     before, maximum, temporary = hp(t)
     after = min(maximum, before + amount)
     if t.uses_sheet:
@@ -257,6 +262,8 @@ def apply_healing(row, campaign, user, amount, *, emit_event=True):
                       'hp_before': before, 'hp_after': after, 'hp_temp': temporary}
     row.resolved_by = user
     row.save()
+    record_health(campaign, user, sh if t.uses_sheet else t, health_before,
+                  'heal' if row.resolution.get('effect') == 'healing' else 'damage', target=t, application=row)
     if emit_event:
         event(campaign, active_session(campaign), user, None, 'healing', {'label': 'Лечение применено',
               'target_name': t.name, 'source_event': row.source_event_id},
@@ -325,6 +332,7 @@ def apply_damage(row, campaign, user, data, privileged=False, *, emit_event=True
     if not isinstance(defense, str) or defense not in DEFENSES:
         raise ValidationError('Неизвестная защита от урона')
     final = 0 if defense == 'immunity' else amount//2 if defense == 'resistance' else amount*2 if defense == 'vulnerability' else amount
+    health_before = health_snapshot(target_sheet(t) if t.uses_sheet else t)
     before, maximum, temporary = hp(t)
     effect_keys, components = [], []
     if part.get('effects') and data.get('hit') is True:
@@ -335,6 +343,8 @@ def apply_damage(row, campaign, user, data, privileged=False, *, emit_event=True
     if t.uses_sheet:
         sh = target_sheet(t)
         sh.hp_current, sh.hp_temp = after, temporary-absorbed
+        if final > 0 and 'Концентрация' in sh.conditions:
+            sh.concentration_pending = True
         sh.version += 1
         sh.save()
     else:
@@ -348,6 +358,8 @@ def apply_damage(row, campaign, user, data, privileged=False, *, emit_event=True
                       'effect_keys': effect_keys, 'components': components}
     row.resolved_by = user
     row.save()
+    record_health(campaign, user, sh if t.uses_sheet else t, health_before,
+                  'heal' if row.resolution.get('effect') == 'healing' else 'damage', target=t, application=row)
     if emit_event:
         event(campaign, active_session(campaign), user, None, 'damage', {'label': 'Урон применён',
               'target_name': t.name, 'source_event': row.source_event_id, 'dmhub_attack_update': row.is_attack},

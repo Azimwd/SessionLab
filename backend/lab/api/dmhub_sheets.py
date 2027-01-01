@@ -258,6 +258,8 @@ class SheetBridgeResource(APIView):
         def change(campaign, user):
             char = controlled_character(campaign, user, pk)
             sheet = sheet_for(char)
+            from lab.services.session_tools import health_snapshot, record_health
+            before = health_snapshot(sheet)
             if action == 'damage':
                 absorbed = min(sheet.hp_temp, amount)
                 sheet.hp_temp -= absorbed
@@ -275,8 +277,12 @@ class SheetBridgeResource(APIView):
             else:
                 require_version(sheet, data)
                 sheet.slots = {k: {**v, 'used': 0} for k, v in sheet.slots.items()}
+            if action == 'damage' and amount > 0 and 'Концентрация' in sheet.conditions:
+                sheet.concentration_pending = True
             sheet.version += 1
             sheet.save()
+            if action in ('damage', 'heal', 'temporary'):
+                record_health(campaign, user, sheet, before, action)
             session = campaign.sessions.filter(status='active').first()
             if session:
                 event(campaign, session, user, char, 'resource', {

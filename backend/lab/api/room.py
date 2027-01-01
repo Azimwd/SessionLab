@@ -383,6 +383,8 @@ def change_initiative(c, user, data):
         tracker.current_id = ids[idx]
         if idx == 0:
             tracker.round_number += 1
+            from lab.services.session_tools import tick_round
+            tick_round(s)
     elif verb == "stop":
         tracker.running = False
     elif verb == "reset":

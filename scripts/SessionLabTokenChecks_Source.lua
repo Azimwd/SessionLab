@@ -7,7 +7,7 @@ local SHEETS = "/api/integrations/dmhub/sheets/"
 local SETTING = "sessionlab_token_sheets_v1"
 local POSITION = "sessionlab_token_window_v1"
 local HUD_PREFERENCES = "sessionlab_vitals_v1"
-local VITALS_Y = 30
+local VITALS_Y = 12
 local HIDE_ACTION_BAR = "sessionlab_hide_builtin_actions_v1"
 local BUILTIN_ACTION_BAR = "hideactionbar"
 local COMMAND = "sltoken"
@@ -129,6 +129,7 @@ local function request(path, body, key, success, failure)
     local function fail(message)
         if finished then return end
         finished = true
+        state.connectionError = message
         failure(message)
     end
     local options = {url = URL .. path, headers = headers}
@@ -144,6 +145,8 @@ local function request(path, body, key, success, failure)
             return
         end
         finished = true
+        state.connectionError = nil
+        state.lastSync = result.data.server_time or (result.data.diagnostics and result.data.diagnostics.server_time) or state.lastSync
         success(result.data)
     end
     options.error = function(message)
@@ -1225,7 +1228,15 @@ local function hudState()
         local preferences = dmhub.GetSettingValue(HUD_PREFERENCES)
         if type(preferences) ~= "table" then preferences = {} end
         state.hud = {context = scope, all = preferences.all ~= false,
+            appearance = type(preferences.appearance) == "table" and preferences.appearance or {},
             hidden = type(preferences.hidden) == "table" and preferences.hidden or {}, panels = {}, nameErrors = {}}
+    end
+    if state.hud then
+        local limits = {offset = {8, 80, VITALS_Y}, width = {100, 240, 143}, font = {8, 16, 10}}
+        for key, range in pairs(limits) do
+            local value = tonumber(state.hud.appearance[key])
+            state.hud.appearance[key] = value and value % 1 == 0 and value >= range[1] and value <= range[2] and value or range[3]
+        end
     end
     return state.hud
 end
@@ -1235,11 +1246,38 @@ local function vitalsEnabled(hud, token)
 end
 
 local function saveVitalsPreferences(hud)
-    dmhub.SetSettingValue(HUD_PREFERENCES, {all = hud.all, hidden = hud.hidden})
+    dmhub.SetSettingValue(HUD_PREFERENCES, {all = hud.all, hidden = hud.hidden, appearance = hud.appearance})
 end
 
 local function vitalsCurrent(hud)
     return rawget(_G, RUNTIME) == state and state.hud == hud and context() == hud.context
+end
+
+local function conditionBadges(row)
+    local rows = {}
+    local images = {['Отравлен'] = 'poison_claw', ['Очарован'] = 'mind_control',
+        ['Испуган'] = 'shadow', ['Невидим'] = 'shadow', ['Концентрация'] = 'magic_runes'}
+    for index, value in ipairs(row.conditions or {}) do
+        if index > 8 then break end
+        local name = tostring(value)
+        local turns = row.condition_durations and row.condition_durations[name]
+        local image = builtinImageIds['ui-icons/skills/' .. (images[name] or 'magic_runes') .. '.png']
+        local hint = name .. (turns == 0 and ' · срок истёк' or turns and (' · раундов: ' .. turns) or '')
+        local badge = gui.Panel{width = 20, height = 20, bgimage = image, bgcolor = '#ffffff',
+            hover = function(element) element.tooltip = hint end}
+        if turns ~= nil then
+            badge:AddChild(gui.Label{width = 20, height = 10, valign = 'bottom', textAlignment = 'right',
+                fontSize = 9, bold = true, color = turns == 0 and '#ffbc99' or '#ffffff',
+                textOutlineColor = '#111722', textOutlineWidth = 1, text = tostring(turns), interactable = false})
+        end
+        rows[#rows + 1] = badge
+    end
+    if row.concentration_pending then
+        rows[#rows + 1] = gui.Panel{width = 20, height = 20,
+            bgimage = builtinImageIds['ui-icons/skills/mind_control.png'], bgcolor = '#ffbc99',
+            hover = function(element) element.tooltip = 'Нужна проверка концентрации после урона' end}
+    end
+    return rows
 end
 
 local function showVitals(hud, tokenId, row)
@@ -1258,11 +1296,26 @@ local function showVitals(hud, tokenId, row)
     local hpText = hasHealth and string.format("%.0f / %.0f", hp, maxHp) or ""
     local acText = ac and ("КД " .. string.format("%.0f", ac)) or ""
     local panel = hud.panels[tokenId]
+    local appearance = hud.appearance
+    local barWidth = appearance.width - 50
     local function update(element)
+        element.data.row = row
+        element.selfStyle.width = appearance.width
+        element.selfStyle.height = appearance.font + 5
+        element.data.healthContainer.selfStyle.width = barWidth
+        element.data.healthContainer.selfStyle.height = appearance.font + 2
+        element.data.health.selfStyle.width = barWidth
+        element.data.health.selfStyle.fontSize = appearance.font
+        element.data.armor.selfStyle.fontSize = appearance.font
+        element.data.health.selfStyle.height = appearance.font + 4
+        element.data.armor.selfStyle.height = appearance.font + 5
+        element.data.barrow.selfStyle.height = appearance.font + 5
+        element.data.conditionIcons.children = conditionBadges(row)
         local fill, shield = element.data.fill, element.data.shield
+        fill.selfStyle.height = appearance.font + 2
         local health, armor = element.data.health, element.data.armor
-        local width = math.floor(93 * ratio + 0.5)
-        local shieldWidth = hasHealth and math.min(93, math.floor(93 * temp / math.max(1, maxHp) + 0.5)) or 0
+        local width = math.floor(barWidth * ratio + 0.5)
+        local shieldWidth = hasHealth and math.min(barWidth, math.floor(barWidth * temp / math.max(1, maxHp) + 0.5)) or 0
         fill.selfStyle.width = width
         shield.selfStyle.width = shieldWidth
         fill:SetClass("collapsed", width == 0)
@@ -1271,8 +1324,8 @@ local function showVitals(hud, tokenId, row)
         if armor.text ~= acText then armor.text = acText end
         element.data.healthContainer:SetClass("collapsed", not hasHealth)
         armor:SetClass("collapsed", ac == nil)
-        element.data.barrow.selfStyle.width = hasHealth and 135 or 34
-        element.selfStyle.y = VITALS_Y
+        element.data.barrow.selfStyle.width = hasHealth and (appearance.width - 8) or 34
+        element.selfStyle.y = appearance.offset
     end
     if panel and panel.valid and panel.parent == sheet then update(panel) return end
     removeVitals(hud, tokenId)
@@ -1295,16 +1348,18 @@ local function showVitals(hud, tokenId, row)
         healthContainer,
         armor,
     }
+    local conditionIcons = gui.Panel{floating = true, halign = "right", valign = "top", x = 8, y = -42,
+        width = 20, height = "auto", flow = "vertical", blocksGameInteraction = false}
     panel = gui.Panel{
         floating = true, halign = "center", valign = "bottom", y = VITALS_Y,
         width = 143, height = 15,
         bgimage = "panels/square.png", bgcolor = "#17192be8", cornerRadius = 5,
         interactable = false, blocksGameInteraction = false,
         data = {fill = fill, shield = shield, health = health, armor = armor,
-            barrow = barrow, healthContainer = healthContainer},
+            barrow = barrow, healthContainer = healthContainer, conditionIcons = conditionIcons},
         thinkTime = 0.5,
         think = function(element) if not vitalsCurrent(hud) then element:DestroySelf() end end,
-        barrow,
+        barrow, conditionIcons,
     }
     update(panel)
     hud.panels[tokenId] = panel
@@ -1443,13 +1498,26 @@ local function healthPrivacyPage(menu)
     end)
 end
 
+-- @include SessionLabSessionTools_Source.lua
+
 settingsPage = function(menu)
     if not active(menu) then return end
     menu.section = "settings"
     local hud = hudState()
     local mapped = mappedTarget(menu.scene, menu.token)
     local enabled = vitalsEnabled(hud, menu.token)
-    local rows = {}
+    local rows = {
+        button("Положение и размер панели ХП", WIDTH - 20, function() hudAppearance(menu) end),
+        button("Диагностика подключения", WIDTH - 20, function() toolsPage(menu) end),
+        button("Отмена урона и лечения", WIDTH - 20, function() historyPage(menu) end),
+    }
+    if sheetBinding(menu) then
+        rows[#rows + 1] = button("Избранные действия", WIDTH - 20, function() favoritePage(menu) end)
+        rows[#rows + 1] = button("Состояния и длительность", WIDTH - 20, function() conditionPage(menu) end)
+    end
+    if menu.scene and menu.scene.is_dm then
+        rows[#rows + 1] = button("Сохранённые составы встреч", WIDTH - 20, function() encounterPage(menu) end)
+    end
     if sheetBinding(menu) then
         rows[#rows + 1] = button("Видимость моих ХП", WIDTH - 20, function() healthPrivacyPage(menu) end)
     end
@@ -1509,7 +1577,7 @@ settingsPage = function(menu)
             end,
         }
     end
-    show(menu, "Токен и показатели", rows)
+    show(menu, "Токен и показатели", {menuRows(rows, 380)})
 end
 
 local function checkRows(menu, sheet, kind, entries)
@@ -1782,7 +1850,8 @@ openMenuForToken = function(menu)
         local kind = menu.initialSection
         local binding = sheetBinding(menu)
         local sheet = type(binding) == "table" and id(binding.sheet)
-        if kind == "settings" then settingsPage(menu)
+        if kind and kind:match('^favorite') then favoritePage(menu, tonumber(kind:match('%d+')))
+        elseif kind == "settings" then settingsPage(menu)
         elseif sheet and (kind == "spell" or kind == "attack") then openActions(menu, sheet, kind)
         else openSkills(menu, kind) end
     end
@@ -2115,7 +2184,25 @@ local function watchGame()
     dmhub.Schedule(0.5, watchGame)
 end
 
+local function favoriteShortcut(slot)
+    if state.pending and state.pending.sending then return end
+    local token
+    local ok, hovered = pcall(function() return dmhub.tokenHovered end)
+    if ok and controlled(hovered) then token = hovered end
+    if not token and #(dmhub.selectedTokens or {}) == 1 then token = dmhub.GetTokenById(dmhub.selectedTokens[1].charid) end
+    if not controlled(token) or token.isObject or token.onBoard == false then report("Выберите свой токен.") return end
+    openTokenMenu(token, 'favorite' .. slot)
+end
+
 local keybinds = rawget(_G, "Keybinds")
+for n = 1, 6 do
+    local slot, command = n, 'slfavorite' .. n
+    local callback = function() favoriteShortcut(slot) end
+    if type(Commands.RegisterMacro) == 'function' then
+        Commands.RegisterMacro{name = command, summary = 'SessionLab favorite action slot ' .. slot, command = callback}
+    else Commands[command] = callback end
+    if keybinds then keybinds.Register{command = command, name = 'SessionLab — избранное ' .. slot, section = 'gameplay'} end
+end
 if keybinds then
     keybinds.Register{command = COMMAND, name = "SessionLab — меню токена", section = "gameplay"}
     keybinds.Register{command = ENROLL_COMMAND, name = "SessionLab — в сессию", section = "gameplay"}

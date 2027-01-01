@@ -24,6 +24,7 @@ def clone_scene_npc(source, template, actions, name, maximum, current, temporary
         hp_max=maximum, hp_current=current, hp_temp=temporary,
         slots={key: {**slot, 'used': 0} for key, slot in template.slots.items()},
         conditions=deepcopy(conditions), combat_turn=1, death_successes=0, death_failures=0,
+        condition_durations={}, concentration_pending=False,
     )
     sheet.save(using=using)
     copies = [

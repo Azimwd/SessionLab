@@ -1,0 +1,32 @@
+.session-tool-section {padding:16px 0;border-top:1px solid var(--border);margin:16px 0;color:var(--text)}
+.session-tool-section>summary {font-weight:700;cursor:pointer;min-height:36px;align-content:center}
+.session-tool-section>summary>svg {display:inline;vertical-align:middle;margin-right:6px;color:var(--muted)}
+.session-tool-section>p {max-width:72ch;margin:12px 0}
+.session-tool-section small,.session-history-list small,.encounter-presets small {display:block;color:var(--muted);font-size:12px;margin-top:5px;line-height:1.5}
+.session-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+.session-facts dt {color:var(--muted);font-size:12px}.session-facts dd {margin:4px 0 0;overflow-wrap:anywhere}
+.session-history-list,.encounter-presets,.condition-timers {list-style:none;padding:0;margin:12px 0;display:grid;gap:0}
+.session-history-list li,.encounter-presets li,.condition-timers li {display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);justify-content:space-between}
+.session-history-list li>div,.encounter-presets li>div {min-width:0;overflow-wrap:anywhere}
+.session-history-list {max-height:340px;overflow:auto;scrollbar-gutter:stable;padding-right:6px}
+.condition-timers li {flex-wrap:wrap;justify-content:flex-start}.condition-timers li>span {display:flex;align-items:center;gap:8px;flex:1;min-width:140px}
+.condition-timers input {width:110px;min-height:40px}.timer-expired {color:var(--text);font-size:12px;background:var(--surface);padding:6px 10px;border-radius:6px}
+.session-inline-form {display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:16px}
+.session-inline-form .field {flex:1;min-width:130px;margin:0}.session-inline-form .field:first-child {flex:2}
+.session-inline-form .field>input,.session-inline-form select {width:100%}
+.concentration-reminder {padding:16px;background:var(--accent-bg);border-radius:12px;margin-top:12px}
+.concentration-reminder p {margin:8px 0 12px}
+.session-favorites {margin:20px 0;padding:16px 0;border-top:1px solid var(--border)}
+.session-favorites h3 {display:flex;align-items:center;gap:8px;margin:0;font-size:15px}
+.favorite-actions {display:flex;flex-wrap:wrap;gap:8px}.favorite-actions kbd {font:inherit;color:var(--muted);font-size:11px;margin-left:10px;white-space:nowrap}
+.favorite-setting {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--border)}
+.favorite-setting>label {display:flex;align-items:center;gap:10px;flex:1}.favorite-setting .field {margin:0;max-width:220px}
+.favorite-settings {margin-top:16px}.encounter-row {border:1px solid var(--border);border-radius:12px;padding:16px;margin:18px 0;min-width:0}.encounter-row legend {padding:0 8px;font-weight:700}
+.sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:700px) {
+ .session-facts {grid-template-columns:minmax(0,1fr)}
+ .encounter-presets li {align-items:flex-start;flex-direction:column}
+ .favorite-setting {align-items:stretch;flex-direction:column;gap:8px}.favorite-setting .field {max-width:none}
+ .session-history-list li {align-items:flex-start}.session-history-list .button {flex-shrink:0}
+ .condition-timers input {width:94px}.session-inline-form .button {min-height:44px}
+}

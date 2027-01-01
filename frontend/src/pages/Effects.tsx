@@ -59,23 +59,22 @@ export default function Effects() {
   return (
     <>
       <Header
-        eyebrow="SESSION EFFECTS"
-        title="Пусть случится история."
-        subtitle="Небольшая неожиданность, которая сделает эту сессию вашей."
-        action={<Badge>120 стартовых карточек</Badge>}
+        title="Эффекты сессии"
+        subtitle="Временные дары, лёгкие осложнения и сделки с понятной ценой."
+        action={<Badge>Новая колода · 120 карточек</Badge>}
       />
       <section className="effect-stage">
         <div className="stage-copy">
-          <Badge tone="glass">45% дары · 25% осложнения · 30% парадоксы*</Badge>
+          <Badge tone="glass">Один эффект · одна сессия</Badge>
           <h2>
-            Что сегодня
+            Ваш эффект
             <br />
-            подготовил случай?
+            на эту сессию
           </h2>
           <p>
-            Дар, лёгкое осложнение или интересная сделка.
+            В каждой карточке указано, когда её применить и сколько она действует.
             <br />
-            Откройте карточку перед началом приключения.
+            Бонусы не меняют характеристики навсегда. Спорные последствия согласуйте с мастером.
           </p>
           <Button
             disabled={!a.session || !a.character || draw.isPending}
@@ -99,13 +98,9 @@ export default function Effects() {
               : "Для розыгрыша нужна активная сессия и персонаж."}
           </small>
           <small>
-            *Текущие веса кампании:{" "}
-            {Object.values(
-              a.session?.settings.category_weights ||
-                a.campaign?.settings.category_weights ||
-                {},
-            ).join(" / ")}
-            . Недоступные категории исключаются.
+            Веса розыгрыша — дары / осложнения / парадоксы:{" "}
+            {['gift','complication','paradox'].map(key=>(a.session?.settings.category_weights||a.campaign?.settings.category_weights||{})[key]??0).join(' / ')}
+            . Это относительные веса; недоступные категории исключаются.
           </small>
         </div>
         <div className="stage-deck" aria-hidden="true">

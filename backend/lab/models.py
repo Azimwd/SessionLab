@@ -444,6 +444,8 @@ class CharacterSheet(Timestamped):
     slots = models.JSONField(default=default_slots)
     conditions = models.JSONField(default=list, blank=True)
     death_successes = models.PositiveSmallIntegerField(default=0)
+    condition_durations = models.JSONField(default=dict, blank=True)
+    concentration_pending = models.BooleanField(default=False)
     death_failures = models.PositiveSmallIntegerField(default=0)
     combat_turn = models.PositiveIntegerField(default=1)
     inventory = models.TextField(blank=True)
@@ -621,3 +623,39 @@ class DamageApplication(Timestamped):
             models.UniqueConstraint(fields=['source_event', 'part_index', 'target'], condition=Q(status__in=['pending', 'applied']), name='one_damage_per_target_part'),
             models.UniqueConstraint(fields=['source_event', 'part_index'], condition=Q(is_attack=True, status__in=['pending', 'applied']), name='one_target_per_attack_part'),
         ]
+
+
+class HealthChange(Timestamped):
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT)
+    session = models.ForeignKey(GameSession, on_delete=models.PROTECT, null=True)
+    character = models.ForeignKey(Character, on_delete=models.PROTECT, null=True)
+    target = models.ForeignKey(SceneTarget, on_delete=models.PROTECT, null=True)
+    application = models.OneToOneField(DamageApplication, on_delete=models.PROTECT, null=True)
+    actor = models.ForeignKey(User, on_delete=models.PROTECT)
+    action = models.CharField(max_length=12)
+    before = models.JSONField(default=dict)
+    after_version = models.PositiveIntegerField()
+    undone = models.BooleanField(default=False)
+    undone_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, related_name='+')
+
+
+class ActionPreference(Timestamped):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    character = models.ForeignKey(Character, on_delete=models.CASCADE)
+    action = models.ForeignKey(CharacterAbility, on_delete=models.CASCADE)
+    shortcut = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'action'], name='one_action_preference'),
+            models.UniqueConstraint(fields=['user', 'character', 'shortcut'], condition=Q(shortcut__isnull=False), name='one_favorite_shortcut'),
+        ]
+
+
+class EncounterPreset(Timestamped):
+    campaign = models.ForeignKey(Campaign, on_delete=models.PROTECT)
+    owner = models.ForeignKey(User, on_delete=models.PROTECT)
+    name = models.CharField(max_length=80)
+    roster = models.JSONField(default=list)
+    version = models.PositiveIntegerField(default=1)
+    active = models.BooleanField(default=True)

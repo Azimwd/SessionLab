@@ -4,6 +4,8 @@ import { useApp, useData, useAction } from '../../app';
 import { Badge, Button, Card, Empty, ErrorBox, Field, Modal } from '../../components/ui';
 import type { Json } from '../../api/client';
 import { conditions } from '../sheets/constants';
+import EncounterPresets from './EncounterPresets';
+import { HealthHistory } from './SessionTools';
 
 const defenseNames:Record<string,string>={normal:'Обычный урон',resistance:'Сопротивление — половина',immunity:'Иммунитет — без урона',vulnerability:'Уязвимость — двойной'};
 export function DefenseFields({types,value,onChange}:{types:Json;value:Json;onChange:(v:Json)=>void}) {
@@ -118,6 +120,8 @@ export default function Scene({characters}:{characters:Json[]}) {
     {state.error&&<ErrorBox error={state.error}/>}{action.error&&<ErrorBox error={action.error}/>}
     <div className="scene-target-grid">{state.data?.targets?.map(targetCard)}</div>
     {state.data?.targets&&!state.data.targets.length&&<Empty title="В сцене пока нет целей"/>}
+    <EncounterPresets characters={characters} types={types}/>
+    <HealthHistory/>
     <SceneHistory key={`${a.cid}:${a.sid}:${view}`}/>
     {adding&&<Modal title="Добавить участников сцены" onClose={()=>setAdding(false)}><form onSubmit={e=>{e.preventDefault();action.mutate({path:`/scene/targets/?campaign=${a.cid}`,body:{source:selected?.id,count:selected?.kind==='player'?1:count,defenses:protection}},{onSuccess:()=>{setAdding(false);setProtection({});}});}}><Field label="Лист-шаблон"><select value={selected?.id||''} onChange={e=>setSource(e.target.value)}>{characters.map(c=><option key={c.id} value={c.id}>{c.name} · {c.kind==='npc'?'NPC':'Игрок'}</option>)}</select></Field>{selected?.kind==='npc'&&<Field label="Количество экземпляров"><input type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></Field>}<DefenseFields types={types} value={protection} onChange={setProtection}/>{action.error&&<ErrorBox error={action.error}/>}<Button disabled={action.isPending||!selected}>Добавить в сцену</Button></form></Modal>}
     {editing&&<TargetEditor target={{...editing,hp_hidden:state.data?.targets?.find((t:Json)=>t.id===editing.id)?.hp_hidden??editing.hp_hidden}} types={types} onClose={()=>setEditing(null)}/>}

@@ -10,6 +10,7 @@ import { RollResult } from '../room/RollResult';
 import ActionList from './ActionList';
 import { AttackEffectsCast } from './AttackEffects';
 import { SheetRail, SheetOverview } from './ClassicPanels';
+import { FavoriteActions, HealthHistory, TimedConditions } from '../room/SessionTools';
 
 const healthFields=['hp_max','hp_current','hp_temp','death_successes','death_failures'];
 const editable=['abilities','skills','saves','proficiency_override','armor_class',...healthFields,'hp_private','speed','initiative_bonus','spell_ability','slots','conditions','inventory','notes','background'];
@@ -71,7 +72,6 @@ export default function SheetEditor({character}:{character:Json}) {
     {dirty && <div className={`save-bar ${stale?'conflict':''}`} role="status"><span>{stale?'Лист изменился в другом окне. Загрузите актуальную версию.':save.isError?'Не удалось сохранить. Правки остались на этом устройстве.':!valid?'Проверьте значения листа: характеристики, хиты и ячейки.':save.isPending?'Сохраняем изменения…':'Сохраним изменения автоматически…'}</span>{save.isError&&!stale&&<Button variant="secondary" onClick={()=>save.mutate(draftRef.current!)}>Повторить</Button>}{stale&&<Button variant="secondary" onClick={()=>setConfirm('discard')}>Загрузить актуальный лист</Button>}</div>}
     {(save.error||roll.error||cast.error||resource.error) && <ErrorBox error={save.error||roll.error||cast.error||resource.error}/>}
     <div className="classic-sheet-layout">
-      <SheetRail sheet={sh} draft={draft} blocked={blocked} onRoll={(kind,key)=>rollCheck(kind,key)} onEdit={()=>setTab('stats')} onChange={set}/>
       <div className="classic-sheet-main">
         <Card className="classic-health-panel">
           {sh.hp_hidden?<><h2>Хиты</h2><p className="muted classic-health-hidden"><EyeOff size={16} aria-hidden="true"/> ХП скрыты владельцем персонажа</p></>:<>
@@ -82,6 +82,9 @@ export default function SheetEditor({character}:{character:Json}) {
           </>}
           {sh.can_manage_hp_privacy&&<div className="classic-health-privacy"><label className="check-line"><input type="checkbox" checked={!!draft.hp_private} disabled={save.isPending} onChange={e=>set('hp_private',e.target.checked)}/> Скрыть мои ХП от остальных</label><p className="muted">Текущие, максимальные и временные ХП будут видны только вам — на сайте и в DMHub. Мастер и другие игроки их не увидят.</p></div>}
         </Card>
+    <FavoriteActions character={character.id} items={actions.data||[]} sheet={sh} disabled={blocked} onUse={(item,level)=>prepareCast({item,level})}/>
+    <TimedConditions character={character.id} sheet={sh} disabled={dirty||busy}/>
+    <HealthHistory character={character.id}/>
         <div className="sheet-tabs" role="tablist" aria-label="Разделы листа">{[['overview','Обзор'],['combat','Атаки'],['spells','Заклинания'],['stats','Характеристики'],['resources','Ресурсы'],['notes','Инвентарь и заметки']].map(([key,label])=><button role="tab" aria-selected={tab===key} key={key} onClick={()=>setTab(key)}>{label}</button>)}</div>
         {tab==='overview' && <SheetOverview sheet={sh} draft={draft} actions={actions.data||[]} characterId={character.id} disabled={blocked} busy={busy} restoreDisabled={dirty||busy} onUse={(item,level)=>prepareCast({item,level})} onTab={setTab} onRoll={rollCheck} onChange={set} onRestore={()=>setConfirm('restore_slots')}/>}
     {tab==='combat' && <Card><ActionList kind="attack" items={actions.data||[]} sheet={sh} characterId={character.id} busy={busy} disabled={blocked} disabledReason={disabledReason} mode={mode} onUse={(item,level,trigger,attackMode)=>prepareCast({item,level,trigger,attackMode})} loading={actions.isPending} error={actions.error}/></Card>}
@@ -90,6 +93,7 @@ export default function SheetEditor({character}:{character:Json}) {
     {tab==='resources' && <><Card><h2>Боевые параметры</h2><div className="form-grid">{[['hp_max','Максимальные хиты',1,10000],['hp_current','Текущие хиты',0,10000],['hp_temp','Временные хиты',0,10000],['armor_class','Класс доспеха',0,50],['speed','Скорость (футы)',0,1000],['initiative_bonus','Доп. бонус инициативы',-30,30],['death_successes','Успешные спасброски от смерти',0,3],['death_failures','Проваленные спасброски от смерти',0,3]].filter(([key])=>!sh.hp_hidden||!healthFields.includes(String(key))).map(([key,label,min,max])=><Field key={key} label={String(label)}><input type="number" min={Number(min)} max={Number(max)} value={draft[String(key)]} onChange={e=>set(String(key),Number(e.target.value))}/></Field>)}<Field label="Бонус мастерства" hint="Пустое поле — автоматически по уровню"><input type="number" min={0} max={15} value={draft.proficiency_override??''} placeholder={String(sh.computed.proficiency)} onChange={e=>set('proficiency_override',e.target.value===''?null:Number(e.target.value))}/></Field><Field label="Заклинательная характеристика"><select value={draft.spell_ability} onChange={e=>set('spell_ability',e.target.value)}>{Object.entries(abilities).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></Field></div><h3>Состояния</h3><div className="condition-picker">{conditions.map(c=><label key={c} className={draft.conditions.includes(c)?'selected':''}><input type="checkbox" checked={draft.conditions.includes(c)} onChange={e=>set('conditions',e.target.checked?[...draft.conditions,c]:draft.conditions.filter((v:string)=>v!==c))}/>{c}</label>)}</div></Card></>}
     {tab==='notes' && <Card><p className="save-callout">Эти записи видны только владельцу персонажа и мастеру.</p>{[['inventory','Инвентарь и снаряжение'],['background','Предыстория и особенности'],['notes','Личные заметки']].map(([key,label])=><Field key={key} label={label}><textarea rows={6} maxLength={20000} value={draft[key]} onChange={e=>set(key,e.target.value)} placeholder="Можно писать свободным текстом…"/></Field>)}</Card>}
       </div>
+      <SheetRail sheet={sh} draft={draft} blocked={blocked} onRoll={(kind,key)=>rollCheck(kind,key)} onEdit={()=>setTab('stats')} onChange={set}/>
     </div>
     {result && <Modal title="Результат действия" onClose={()=>setResult(null)}><RollResult allowApply large event={result}/><Button variant="secondary" onClick={()=>setResult(null)}>Продолжить</Button></Modal>}
     {confirm && <Confirm title={confirm==='discard'?'Отменить несохранённые правки?':'Восстановить все ячейки?'} text={confirm==='discard'?'Загрузится последняя сохранённая версия листа.':'Используйте после отдыха или по решению мастера. В журнале появится запись.'} busy={resource.isPending} onClose={()=>setConfirm('')} onConfirm={()=>{if(confirm==='discard'){const next=structuredClone(sh);draftRef.current=next;setDirty(false);setDraft(next);setConfirm('');save.reset();}else resource.mutate('restore_slots');}}/>}

@@ -54,6 +54,7 @@ def next_turn(campaign,sheet):
     if session and InitiativeTracker.objects.filter(session=session,running=True).exists():
         raise ValidationError('В бою ход переключается через инициативу')
     sheet.combat_turn+=1
+    sheet.condition_durations = {k: max(0, v-1) for k, v in sheet.condition_durations.items() if k in sheet.conditions}
 
 
 def select_effects(ability,char,session,sheet,data):

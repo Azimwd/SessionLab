@@ -155,7 +155,7 @@ local SHEETS = "/api/integrations/dmhub/sheets/"
 local SETTING = "sessionlab_token_sheets_v1"
 local POSITION = "sessionlab_token_window_v1"
 local HUD_PREFERENCES = "sessionlab_vitals_v1"
-local VITALS_Y = 30
+local VITALS_Y = 12
 local HIDE_ACTION_BAR = "sessionlab_hide_builtin_actions_v1"
 local BUILTIN_ACTION_BAR = "hideactionbar"
 local COMMAND = "sltoken"
@@ -277,6 +277,7 @@ local function request(path, body, key, success, failure)
     local function fail(message)
         if finished then return end
         finished = true
+        state.connectionError = message
         failure(message)
     end
     local options = {url = URL .. path, headers = headers}
@@ -292,6 +293,8 @@ local function request(path, body, key, success, failure)
             return
         end
         finished = true
+        state.connectionError = nil
+        state.lastSync = result.data.server_time or (result.data.diagnostics and result.data.diagnostics.server_time) or state.lastSync
         success(result.data)
     end
     options.error = function(message)
@@ -3995,7 +3998,15 @@ local function hudState()
         local preferences = dmhub.GetSettingValue(HUD_PREFERENCES)
         if type(preferences) ~= "table" then preferences = {} end
         state.hud = {context = scope, all = preferences.all ~= false,
+            appearance = type(preferences.appearance) == "table" and preferences.appearance or {},
             hidden = type(preferences.hidden) == "table" and preferences.hidden or {}, panels = {}, nameErrors = {}}
+    end
+    if state.hud then
+        local limits = {offset = {8, 80, VITALS_Y}, width = {100, 240, 143}, font = {8, 16, 10}}
+        for key, range in pairs(limits) do
+            local value = tonumber(state.hud.appearance[key])
+            state.hud.appearance[key] = value and value % 1 == 0 and value >= range[1] and value <= range[2] and value or range[3]
+        end
     end
     return state.hud
 end
@@ -4005,11 +4016,38 @@ local function vitalsEnabled(hud, token)
 end
 
 local function saveVitalsPreferences(hud)
-    dmhub.SetSettingValue(HUD_PREFERENCES, {all = hud.all, hidden = hud.hidden})
+    dmhub.SetSettingValue(HUD_PREFERENCES, {all = hud.all, hidden = hud.hidden, appearance = hud.appearance})
 end
 
 local function vitalsCurrent(hud)
     return rawget(_G, RUNTIME) == state and state.hud == hud and context() == hud.context
+end
+
+local function conditionBadges(row)
+    local rows = {}
+    local images = {['\208\158\209\130\209\128\208\176\208\178\208\187\208\181\208\189'] = 'poison_claw', ['\208\158\209\135\208\176\209\128\208\190\208\178\208\176\208\189'] = 'mind_control',
+        ['\208\152\209\129\208\191\209\131\208\179\208\176\208\189'] = 'shadow', ['\208\157\208\181\208\178\208\184\208\180\208\184\208\188'] = 'shadow', ['\208\154\208\190\208\189\209\134\208\181\208\189\209\130\209\128\208\176\209\134\208\184\209\143'] = 'magic_runes'}
+    for index, value in ipairs(row.conditions or {}) do
+        if index > 8 then break end
+        local name = tostring(value)
+        local turns = row.condition_durations and row.condition_durations[name]
+        local image = builtinImageIds['ui-icons/skills/' .. (images[name] or 'magic_runes') .. '.png']
+        local hint = name .. (turns == 0 and ' \194\183 \209\129\209\128\208\190\208\186 \208\184\209\129\209\130\209\145\208\186' or turns and (' \194\183 \209\128\208\176\209\131\208\189\208\180\208\190\208\178: ' .. turns) or '')
+        local badge = gui.Panel{width = 20, height = 20, bgimage = image, bgcolor = '#ffffff',
+            hover = function(element) element.tooltip = hint end}
+        if turns ~= nil then
+            badge:AddChild(gui.Label{width = 20, height = 10, valign = 'bottom', textAlignment = 'right',
+                fontSize = 9, bold = true, color = turns == 0 and '#ffbc99' or '#ffffff',
+                textOutlineColor = '#111722', textOutlineWidth = 1, text = tostring(turns), interactable = false})
+        end
+        rows[#rows + 1] = badge
+    end
+    if row.concentration_pending then
+        rows[#rows + 1] = gui.Panel{width = 20, height = 20,
+            bgimage = builtinImageIds['ui-icons/skills/mind_control.png'], bgcolor = '#ffbc99',
+            hover = function(element) element.tooltip = '\208\157\209\131\208\182\208\189\208\176 \208\191\209\128\208\190\208\178\208\181\209\128\208\186\208\176 \208\186\208\190\208\189\209\134\208\181\208\189\209\130\209\128\208\176\209\134\208\184\208\184 \208\191\208\190\209\129\208\187\208\181 \209\131\209\128\208\190\208\189\208\176' end}
+    end
+    return rows
 end
 
 local function showVitals(hud, tokenId, row)
@@ -4028,11 +4066,26 @@ local function showVitals(hud, tokenId, row)
     local hpText = hasHealth and string.format("%.0f / %.0f", hp, maxHp) or ""
     local acText = ac and ("\208\154\208\148 " .. string.format("%.0f", ac)) or ""
     local panel = hud.panels[tokenId]
+    local appearance = hud.appearance
+    local barWidth = appearance.width - 50
     local function update(element)
+        element.data.row = row
+        element.selfStyle.width = appearance.width
+        element.selfStyle.height = appearance.font + 5
+        element.data.healthContainer.selfStyle.width = barWidth
+        element.data.healthContainer.selfStyle.height = appearance.font + 2
+        element.data.health.selfStyle.width = barWidth
+        element.data.health.selfStyle.fontSize = appearance.font
+        element.data.armor.selfStyle.fontSize = appearance.font
+        element.data.health.selfStyle.height = appearance.font + 4
+        element.data.armor.selfStyle.height = appearance.font + 5
+        element.data.barrow.selfStyle.height = appearance.font + 5
+        element.data.conditionIcons.children = conditionBadges(row)
         local fill, shield = element.data.fill, element.data.shield
+        fill.selfStyle.height = appearance.font + 2
         local health, armor = element.data.health, element.data.armor
-        local width = math.floor(93 * ratio + 0.5)
-        local shieldWidth = hasHealth and math.min(93, math.floor(93 * temp / math.max(1, maxHp) + 0.5)) or 0
+        local width = math.floor(barWidth * ratio + 0.5)
+        local shieldWidth = hasHealth and math.min(barWidth, math.floor(barWidth * temp / math.max(1, maxHp) + 0.5)) or 0
         fill.selfStyle.width = width
         shield.selfStyle.width = shieldWidth
         fill:SetClass("collapsed", width == 0)
@@ -4041,8 +4094,8 @@ local function showVitals(hud, tokenId, row)
         if armor.text ~= acText then armor.text = acText end
         element.data.healthContainer:SetClass("collapsed", not hasHealth)
         armor:SetClass("collapsed", ac == nil)
-        element.data.barrow.selfStyle.width = hasHealth and 135 or 34
-        element.selfStyle.y = VITALS_Y
+        element.data.barrow.selfStyle.width = hasHealth and (appearance.width - 8) or 34
+        element.selfStyle.y = appearance.offset
     end
     if panel and panel.valid and panel.parent == sheet then update(panel) return end
     removeVitals(hud, tokenId)
@@ -4065,16 +4118,18 @@ local function showVitals(hud, tokenId, row)
         healthContainer,
         armor,
     }
+    local conditionIcons = gui.Panel{floating = true, halign = "right", valign = "top", x = 8, y = -42,
+        width = 20, height = "auto", flow = "vertical", blocksGameInteraction = false}
     panel = gui.Panel{
         floating = true, halign = "center", valign = "bottom", y = VITALS_Y,
         width = 143, height = 15,
         bgimage = "panels/square.png", bgcolor = "#17192be8", cornerRadius = 5,
         interactable = false, blocksGameInteraction = false,
         data = {fill = fill, shield = shield, health = health, armor = armor,
-            barrow = barrow, healthContainer = healthContainer},
+            barrow = barrow, healthContainer = healthContainer, conditionIcons = conditionIcons},
         thinkTime = 0.5,
         think = function(element) if not vitalsCurrent(hud) then element:DestroySelf() end end,
-        barrow,
+        barrow, conditionIcons,
     }
     update(panel)
     hud.panels[tokenId] = panel
@@ -4213,13 +4268,279 @@ local function healthPrivacyPage(menu)
     end)
 end
 
+-- Shared native settings pages. Included after the token HUD and action helpers.
+local TOOLS = "/api/integrations/dmhub/session-tools/"
+local MOD_PROTOCOL = 2
+local toolsPage, favoritePage, conditionPage, historyPage, encounterPage
+
+local function toolInput(text, placeholder, changed)
+    return gui.Input{width = WIDTH - 30, height = 30, halign = "center", fontSize = 13,
+        text = text, placeholderText = placeholder,
+        change = function(element) changed(element.text) end, edit = function(element) changed(element.text) end}
+end
+
+local function toolsQuery(menu)
+    local binding = sheetBinding(menu)
+    local sheet = type(binding) == "table" and id(binding.sheet)
+    local path = TOOLS .. "?protocol=" .. MOD_PROTOCOL
+    if sheet then path = path .. "&character=" .. sheet end
+    if type(dmhub.gameid) == "string" then path = path .. "&game=" .. dmhub.gameid .. "&token=" .. menu.token end
+    return path, sheet
+end
+
+local function toolLoad(menu, callback)
+    show(menu, "\208\151\208\176\208\179\209\128\209\131\208\182\208\176\209\142 \208\184\208\189\209\129\209\130\209\128\209\131\208\188\208\181\208\189\209\130\209\139\226\128\166", {})
+    local page = menu.page
+    local path, sheet = toolsQuery(menu)
+    local function current() return active(menu) and menu.page == page and tokenStillControlled(menu) end
+    request(path, nil, nil, function(data) if current() then callback(data, sheet) end end,
+        function(message)
+            if current() then show(menu, message, {
+                button("\208\159\208\190\208\178\209\130\208\190\209\128\208\184\209\130\209\140 \208\183\208\176\208\179\209\128\209\131\208\183\208\186\209\131", WIDTH - 20, function() toolLoad(menu, callback) end),
+                button("\208\157\208\176\209\129\209\130\209\128\208\190\208\184\209\130\209\140 \208\191\208\190\208\180\208\186\208\187\209\142\209\135\208\181\208\189\208\184\208\181", WIDTH - 20, function() connection.open(URL) end),
+                button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end),
+            }) end
+        end)
+end
+
+local function toolSend(menu, body, reload)
+    if not active(menu) or menu.toolSending then return end
+    menu.toolSending = true
+    local key = "sl-tools-" .. dmhub.GenerateGuid()
+    local scope, binding = menu.context, bindingKey(menu)
+    local function send()
+        show(menu, "\208\161\208\190\209\133\209\128\208\176\208\189\209\143\209\142\226\128\166", {})
+        request(TOOLS, body, key, function()
+            menu.toolSending = false
+            if active(menu) and context() == scope and bindingKey(menu) == binding then refreshVitals() reload() end
+        end, function(message)
+            menu.toolSending = false
+            if not active(menu) then return end
+            show(menu, message .. " \208\159\209\128\208\190\208\178\208\181\209\128\209\140\209\130\208\181 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181 \208\191\208\181\209\128\208\181\208\180 \208\189\208\190\208\178\209\139\208\188 \208\180\208\181\208\185\209\129\209\130\208\178\208\184\208\181\208\188.", {
+                button("\208\159\208\190\208\178\209\130\208\190\209\128\208\184\209\130\209\140 \209\130\208\190\209\130 \208\182\208\181 \208\183\208\176\208\191\209\128\208\190\209\129", WIDTH - 20, function() menu.toolSending = true send() end),
+                button("\208\159\209\128\208\190\208\178\208\181\209\128\208\184\209\130\209\140 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181", WIDTH - 20, reload),
+            })
+        end)
+    end
+    send()
+end
+
+local function hudAppearance(menu)
+    local hud = hudState()
+    local preview
+    local rows = {label("\208\159\208\190\208\187\208\190\208\182\208\181\208\189\208\184\208\181 \208\191\208\176\208\189\208\181\208\187\208\184 \208\188\208\181\208\189\209\143\208\181\209\130\209\129\209\143 \209\129\209\128\208\176\208\183\209\131 \208\189\208\176 \208\186\208\176\209\128\209\130\208\181. \208\168\209\130\208\176\209\130\208\189\208\190\208\181 \208\184\208\188\209\143 DMHub \208\190\209\129\209\130\208\176\209\145\209\130\209\129\209\143 \208\189\208\176\208\180 \208\165\208\159.", 13, "#c4b9ed")}
+    local function apply(key, value)
+        local number = tonumber(value)
+        local limits = {offset = {8, 80}, width = {100, 240}, font = {8, 16}}
+        if not number or number % 1 ~= 0 or number < limits[key][1] or number > limits[key][2] then return end
+        hud.appearance[key] = number
+        saveVitalsPreferences(hud)
+        for token, panel in pairs(hud.panels) do
+            if panel.valid and panel.data.row then showVitals(hud, token, panel.data.row) end
+        end
+        if preview and preview.valid then
+            preview.selfStyle.width = hud.appearance.width
+            preview.selfStyle.fontSize = hud.appearance.font
+            preview.selfStyle.vmargin = math.floor(hud.appearance.offset / 2)
+        end
+    end
+    for _, field in ipairs({{"offset", "\208\158\209\130\209\129\209\130\209\131\208\191 \208\178\208\189\208\184\208\183: 8\226\128\14780"}, {"width", "\208\168\208\184\209\128\208\184\208\189\208\176 \208\191\208\176\208\189\208\181\208\187\208\184: 100\226\128\147240"}, {"font", "\208\160\208\176\208\183\208\188\208\181\209\128 \209\130\208\181\208\186\209\129\209\130\208\176: 8\226\128\14716"}}) do
+        local key = field[1]
+        rows[#rows + 1] = label(field[2], 12, "#d5cee5")
+        rows[#rows + 1] = toolInput(tostring(hud.appearance[key]), field[2], function(value) apply(key, value) end)
+    end
+    rows[#rows + 1] = label("\208\159\209\128\208\181\208\180\208\191\209\128\208\190\209\129\208\188\208\190\209\130\209\128 \194\183 \208\191\209\128\208\184\208\188\208\181\209\128, \208\189\208\181 \208\180\208\176\208\189\208\189\209\139\208\181 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176", 12, "#c4b9ed")
+    rows[#rows + 1] = label("\208\162\208\190\208\186\208\181\208\189 / \209\136\209\130\208\176\209\130\208\189\208\190\208\181 \208\189\208\176\208\183\208\178\208\176\208\189\208\184\208\181 DMHub", 13, "#f2efff")
+    preview = gui.Label{width = hud.appearance.width, height = 24, text = "45 / 60     \208\154\208\148 16",
+        fontSize = hud.appearance.font, halign = "center", textAlignment = "center", color = "#ffffff",
+        bgimage = "panels/square.png", bgcolor = "#265844", vmargin = math.floor(hud.appearance.offset / 2)}
+    rows[#rows + 1] = preview
+    rows[#rows + 1] = button("\208\161\208\177\209\128\208\190\209\129\208\184\209\130\209\140 \208\189\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\184 \208\191\208\176\208\189\208\181\208\187\208\184", WIDTH - 20, function()
+        hud.appearance = {offset = VITALS_Y, width = 143, font = 10}
+        saveVitalsPreferences(hud)
+        for token, panel in pairs(hud.panels) do if panel.valid and panel.data.row then showVitals(hud, token, panel.data.row) end end
+        hudAppearance(menu)
+    end)
+    rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end)
+    show(menu, "\208\146\208\184\208\180 \208\191\208\176\208\189\208\181\208\187\208\184 \208\165\208\159 \208\184 \208\154\208\148", {menuRows(rows, 380)})
+end
+
+toolsPage = function(menu)
+    toolLoad(menu, function(data, sheet)
+        local d, rows = data.diagnostics or {}, {}
+        rows[#rows + 1] = label("\208\154\208\176\208\188\208\191\208\176\208\189\208\184\209\143: " .. safeText(d.campaign and d.campaign.name), 13, "#f2efff")
+        rows[#rows + 1] = label("\208\161\208\181\209\129\209\129\208\184\209\143: " .. safeText(d.session and d.session.name or "\208\189\208\181 \208\189\208\176\209\135\208\176\208\187\208\176\209\129\209\140"), 13, "#f2efff")
+        rows[#rows + 1] = label("\208\162\208\190\208\186\208\181\208\189: " .. safeText(d.binding and d.binding.name or menu.name), 13, "#f2efff")
+        rows[#rows + 1] = label("\208\155\208\184\209\129\209\130: " .. tostring(d.binding and d.binding.character or sheet or "\208\189\208\181 \208\191\209\128\208\184\208\178\209\143\208\183\208\176\208\189"), 13, "#c4b9ed")
+        rows[#rows + 1] = label("\208\158\208\177\208\189\208\190\208\178\208\187\208\181\208\189\208\190: " .. safeText(d.server_time), 12, "#c4b9ed")
+        rows[#rows + 1] = label(d.compatible and "\208\146\208\181\209\128\209\129\208\184\208\184 \209\129\208\176\208\185\209\130\208\176 \208\184 \208\188\208\190\208\180\208\176 \209\129\208\190\208\178\208\188\208\181\209\129\209\130\208\184\208\188\209\139 \194\183 \208\191\209\128\208\190\209\130\208\190\208\186\208\190\208\187 2" or "\208\158\208\177\208\189\208\190\208\178\208\184\209\130\208\181 \209\129\208\176\208\185\209\130 \208\184 \208\188\208\190\208\180: \208\178\208\181\209\128\209\129\208\184\208\184 \208\191\209\128\208\190\209\130\208\190\208\186\208\190\208\187\208\176 \209\128\208\176\208\183\208\187\208\184\209\135\208\176\209\142\209\130\209\129\209\143.", 13, d.compatible and "#a6e6c0" or "#f5c592")
+        rows[#rows + 1] = button("\208\159\209\128\208\190\208\178\208\181\209\128\208\184\209\130\209\140 \209\129\208\178\209\143\208\183\209\140 \208\184 \208\190\208\177\208\189\208\190\208\178\208\184\209\130\209\140", WIDTH - 20, function() refreshVitals() toolsPage(menu) end)
+        rows[#rows + 1] = button("\208\159\208\181\209\128\208\181\208\191\208\190\208\180\208\186\208\187\209\142\209\135\208\184\209\130\209\140 \208\187\208\184\209\135\208\189\209\139\208\185 \208\186\208\187\209\142\209\135", WIDTH - 20, function() connection.open(URL) end)
+        rows[#rows + 1] = button("\208\159\209\128\208\190\208\178\208\181\209\128\208\184\209\130\209\140 \208\191\209\128\208\184\208\178\209\143\208\183\208\186\209\131 \208\187\208\184\209\129\209\130\208\176", WIDTH - 20, function() chooseSheet(menu) end)
+        rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end)
+        show(menu, "\208\148\208\184\208\176\208\179\208\189\208\190\209\129\209\130\208\184\208\186\208\176 \208\191\208\190\208\180\208\186\208\187\209\142\209\135\208\181\208\189\208\184\209\143", {menuRows(rows, 350)})
+    end)
+end
+
+historyPage = function(menu)
+    toolLoad(menu, function(data)
+        local rows = {label("\208\158\209\130\208\188\208\181\208\189\208\176 \208\180\208\190\209\129\209\130\209\131\208\191\208\189\208\176 \208\180\208\190 \209\129\208\187\208\181\208\180\209\131\209\142\209\137\208\184\209\133 \208\184\208\183\208\188\208\181\208\189\208\181\208\189\208\184\208\185 \208\187\208\184\209\129\209\130\208\176. \208\145\209\128\208\190\209\129\208\190\208\186 \208\184 \209\143\209\135\208\181\208\185\208\186\208\184 \209\129\208\190\209\133\209\128\208\176\208\189\209\143\209\142\209\130\209\129\209\143.", 12, "#c4b9ed")}
+        for _, value in ipairs(data.health_changes or {}) do
+            local row = value
+            local text = safeText(row.name) .. " \194\183 " .. ({damage = "\209\131\209\128\208\190\208\189", heal = "\208\187\208\181\209\135\208\181\208\189\208\184\208\181", temporary = "\208\178\209\128\208\181\208\188\208\181\208\189\208\189\209\139\208\181 \208\165\208\159"})[row.action]
+            rows[#rows + 1] = label(text .. (row.undone and " \194\183 \208\190\209\130\208\188\208\181\208\189\208\181\208\189\208\190" or ""), 13, "#f2efff")
+            if row.can_undo then rows[#rows + 1] = button("\208\158\209\130\208\188\208\181\208\189\208\184\209\130\209\140 \209\141\209\130\208\190 \208\184\208\183\208\188\208\181\208\189\208\181\208\189\208\184\208\181", WIDTH - 40, function()
+                show(menu, "\208\146\208\190\209\129\209\129\209\130\208\176\208\189\208\190\208\178\208\184\209\130\209\140 \208\191\209\128\208\181\208\180\209\139\208\180\209\131\209\137\208\181\208\181 \208\183\208\180\208\190\209\128\208\190\208\178\209\140\208\181 \194\171" .. safeText(row.name) .. "\194\187?", {
+                    button("\208\159\208\190\208\180\209\130\208\178\208\181\209\128\208\180\208\184\209\130\209\140 \208\190\209\130\208\188\208\181\208\189\209\131", WIDTH - 20, function() toolSend(menu, {command = "undo", change = row.id}, function() historyPage(menu) end) end),
+                    button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() historyPage(menu) end),
+                })
+            end) end
+        end
+        if #(data.health_changes or {}) == 0 then rows[#rows + 1] = label("\208\152\208\183\208\188\208\181\208\189\208\181\208\189\208\184\208\185 \208\183\208\180\208\190\209\128\208\190\208\178\209\140\209\143 \208\191\208\190\208\186\208\176 \208\189\208\181\209\130.", 13, "#c4b9ed") end
+        rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end)
+        show(menu, "\208\152\209\129\209\130\208\190\209\128\208\184\209\143 \208\183\208\180\208\190\209\128\208\190\208\178\209\140\209\143", {menuRows(rows, 350)})
+    end)
+end
+
+conditionPage = function(menu)
+    toolLoad(menu, function(data, sheet)
+        if not sheet then chooseSheet(menu) return end
+        local page = menu.page
+        request(SHEETS .. sheet .. "/", nil, nil, function(detail)
+            if not active(menu) or menu.page ~= page then return end
+            local sh, rows = detail.sheet, {}
+            local function change(operation, name, rounds)
+                toolSend(menu, {command = "condition", operation = operation, character = tonumber(sheet),
+                    condition = name, rounds = rounds, version = sh.version}, function() conditionPage(menu) end)
+            end
+            if sh.concentration_pending then
+                rows[#rows + 1] = label("\208\159\208\190\209\129\208\187\208\181 \209\131\209\128\208\190\208\189\208\176 \208\189\209\131\208\182\208\189\208\176 \208\191\209\128\208\190\208\178\208\181\209\128\208\186\208\176 \208\186\208\190\208\189\209\134\208\181\208\189\209\130\209\128\208\176\209\134\208\184\208\184. \208\163\208\186\208\176\208\182\208\184\209\130\208\181 \208\184\209\129\209\133\208\190\208\180 \209\129\208\191\208\176\209\129\208\177\209\128\208\190\209\129\208\186\208\176.", 13, "#f5c592")
+                rows[#rows + 1] = button("\208\154\208\190\208\189\209\134\208\181\208\189\209\130\209\128\208\176\209\134\208\184\209\143 \209\129\208\190\209\133\209\128\208\176\208\189\208\181\208\189\208\176", WIDTH - 40, function() change("concentration_passed") end)
+                rows[#rows + 1] = button("\208\154\208\190\208\189\209\134\208\181\208\189\209\130\209\128\208\176\209\134\208\184\209\143 \208\191\208\190\209\130\208\181\209\128\209\143\208\189\208\176", WIDTH - 40, function() change("concentration_failed") end)
+            end
+            rows[#rows + 1] = label("\208\160\208\176\209\131\208\189\208\180\209\139 \209\131\208\188\208\181\208\189\209\140\209\136\208\176\209\142\209\130\209\129\209\143 \208\178 \208\184\208\189\208\184\209\134\208\184\208\176\209\130\208\184\208\178\208\181. \208\157\208\190\208\187\209\140 \226\128\148 \208\189\208\176\208\191\208\190\208\188\208\184\208\189\208\176\208\189\208\184\208\181; \209\129\208\189\208\184\208\188\208\184\209\130\208\181 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181 \208\178\209\128\209\131\209\135\208\189\209\131\209\142.", 12, "#c4b9ed")
+            for _, value in ipairs(sh.conditions or {}) do
+                local name = value
+                local rounds = sh.condition_durations and sh.condition_durations[name]
+                rows[#rows + 1] = label(safeText(name) .. (rounds == 0 and " \194\183 \209\129\209\128\208\190\208\186 \208\184\209\129\209\130\209\145\208\186" or rounds and (" \194\183 \209\128\208\176\209\131\208\189\208\180\208\190\208\178: " .. rounds) or " \194\183 \208\177\208\181\208\183 \209\129\209\128\208\190\208\186\208\176"), 13, "#f2efff")
+                rows[#rows + 1] = button("\208\157\208\176\209\129\209\130\209\128\208\190\208\184\209\130\209\140 \194\171" .. safeText(name) .. "\194\187", WIDTH - 40, function()
+                    local entered = rounds and tostring(rounds) or ""
+                    show(menu, safeText(name), {
+                        toolInput(entered, "\208\160\208\176\209\131\208\189\208\180\208\190\208\178 0\226\128\1471000; \208\191\209\131\209\129\209\130\208\190 \226\128\148 \208\177\208\181\208\183 \209\129\209\128\208\190\208\186\208\176", function(text) entered = text end),
+                        button("\208\161\208\190\209\133\209\128\208\176\208\189\208\184\209\130\209\140 \208\180\208\187\208\184\209\130\208\181\208\187\209\140\208\189\208\190\209\129\209\130\209\140", WIDTH - 20, function()
+                            local number = tonumber(entered)
+                            if entered ~= "" and (not number or number % 1 ~= 0 or number < 0 or number > 1000) then report("\208\146\208\178\208\181\208\180\208\184\209\130\208\181 \209\134\208\181\208\187\208\190\208\181 \209\135\208\184\209\129\208\187\208\190 0\226\128\1471000.") return end
+                            change("set", name, number)
+                        end),
+                        button("\208\161\208\189\209\143\209\130\209\140 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181", WIDTH - 20, function() change("remove", name) end),
+                        button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() conditionPage(menu) end),
+                    })
+                end)
+            end
+            rows[#rows + 1] = button("\208\148\208\190\208\177\208\176\208\178\208\184\209\130\209\140 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181", WIDTH - 20, function()
+                local choices = {}
+                for _, value in ipairs(data.conditions or {}) do
+                    local name = value
+                    choices[#choices + 1] = button(safeText(name), WIDTH - 40, function() change("set", name) end)
+                end
+                show(menu, "\208\146\209\139\208\177\208\181\209\128\208\184\209\130\208\181 \209\129\208\190\209\129\209\130\208\190\209\143\208\189\208\184\208\181", {menuRows(choices, 300), button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() conditionPage(menu) end)})
+            end)
+            rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end)
+            show(menu, "\208\161\208\190\209\129\209\130\208\190\209\143\208\189\208\184\209\143 \208\191\208\181\209\128\209\129\208\190\208\189\208\176\208\182\208\176", {menuRows(rows, 350)})
+        end, function(message) if active(menu) and menu.page == page then show(menu, message, {button("\208\159\208\190\208\178\209\130\208\190\209\128\208\184\209\130\209\140", WIDTH - 20, function() conditionPage(menu) end)}) end end)
+    end)
+end
+
+favoritePage = function(menu, shortcut)
+    toolLoad(menu, function(data, sheet)
+        if not sheet then chooseSheet(menu) return end
+        local page = menu.page
+        request(SHEETS .. sheet .. "/", nil, nil, function(detail)
+            if not active(menu) or menu.page ~= page then return end
+            local indexed, rows = {}, {}
+            for _, action in ipairs(detail.actions or {}) do indexed[tonumber(action.id)] = action end
+            for _, value in ipairs(data.favorites or {}) do
+                local pref, action = value, indexed[tonumber(value.action_id)]
+                if action then
+                    if shortcut and pref.shortcut == shortcut then chooseAction(menu, sheet, action, detail.sheet.slots or {}, detail.character.level) return end
+                    rows[#rows + 1] = button(safeText(action.name) .. (pref.shortcut and (" \194\183 \209\129\208\187\208\190\209\130 " .. pref.shortcut) or ""), WIDTH - 40,
+                        function() chooseAction(menu, sheet, action, detail.sheet.slots or {}, detail.character.level) end)
+                end
+            end
+            if shortcut then rows[#rows + 1] = label("\208\146 \209\129\208\187\208\190\209\130\208\181 " .. shortcut .. " \208\189\208\181\209\130 \208\180\208\181\208\185\209\129\209\130\208\178\208\184\209\143. \208\157\208\176\208\183\208\189\208\176\209\135\209\140\209\130\208\181 \208\181\208\179\208\190 \209\135\208\181\209\128\208\181\208\183 \208\189\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\184 \208\184\208\183\208\177\209\128\208\176\208\189\208\189\208\190\208\179\208\190.", 13, "#f5c592") end
+            if #rows == 0 then rows[#rows + 1] = label("\208\151\208\176\208\186\209\128\208\181\208\191\208\184\209\130\208\181 \209\135\208\176\209\129\209\130\208\190 \208\184\209\129\208\191\208\190\208\187\209\140\208\183\209\131\208\181\208\188\209\139\208\181 \208\176\209\130\208\176\208\186\208\184 \208\184 \208\183\208\176\208\186\208\187\208\184\208\189\208\176\208\189\208\184\209\143.", 13, "#c4b9ed") end
+            rows[#rows + 1] = button("\208\157\208\176\209\129\209\130\209\128\208\190\208\184\209\130\209\140 \208\184\208\183\208\177\209\128\208\176\208\189\208\189\208\190\208\181 \208\184 \208\186\208\187\208\176\208\178\208\184\209\136\208\184", WIDTH - 20, function()
+                local choices = {label("\208\154\208\187\208\176\208\178\208\184\209\136\208\184 \208\189\208\176\208\183\208\189\208\176\209\135\208\176\209\142\209\130\209\129\209\143 \208\186\208\190\208\188\208\176\208\189\208\180\208\176\208\188 slfavorite1\226\128\166slfavorite6 \208\178 \208\189\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\176\209\133 \209\131\208\191\209\128\208\176\208\178\208\187\208\181\208\189\208\184\209\143 DMHub.", 12, "#c4b9ed")}
+                for _, value in ipairs(detail.actions or {}) do
+                    local action = value
+                    choices[#choices + 1] = button(safeText(action.name), WIDTH - 40, function()
+                        local options = {}
+                        local function pin(favorite, slot)
+                            toolSend(menu, {command = "favorite", character = tonumber(sheet), action = action.id,
+                                favorite = favorite, shortcut = slot}, function() favoritePage(menu) end)
+                        end
+                        options[#options + 1] = button("\208\151\208\176\208\186\209\128\208\181\208\191\208\184\209\130\209\140 \208\177\208\181\208\183 \208\186\208\187\208\176\208\178\208\184\209\136\208\184", WIDTH - 40, function() pin(true) end)
+                        for n = 1, 6 do local slot = n options[#options + 1] = button("\208\151\208\176\208\186\209\128\208\181\208\191\208\184\209\130\209\140 \208\178 \209\129\208\187\208\190\209\130\208\181 " .. slot, WIDTH - 40, function() pin(true, slot) end) end
+                        options[#options + 1] = button("\208\163\208\177\209\128\208\176\209\130\209\140 \208\184\208\183 \208\184\208\183\208\177\209\128\208\176\208\189\208\189\208\190\208\179\208\190", WIDTH - 40, function() pin(false) end)
+                        options[#options + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 40, function() favoritePage(menu) end)
+                        show(menu, safeText(action.name), {menuRows(options, 340)})
+                    end)
+                end
+                choices[#choices + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() favoritePage(menu) end)
+                show(menu, "\208\157\208\176\209\129\209\130\209\128\208\190\208\185\208\186\208\184 \208\184\208\183\208\177\209\128\208\176\208\189\208\189\208\190\208\179\208\190", {menuRows(choices, 350)})
+            end)
+            rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end)
+            show(menu, "\208\152\208\183\208\177\209\128\208\176\208\189\208\189\209\139\208\181 \208\180\208\181\208\185\209\129\209\130\208\178\208\184\209\143", {menuRows(rows, 350)})
+        end, function(message) if active(menu) and menu.page == page then show(menu, message, {button("\208\159\208\190\208\178\209\130\208\190\209\128\208\184\209\130\209\140", WIDTH - 20, function() favoritePage(menu) end)}) end end)
+    end)
+end
+
+encounterPage = function(menu)
+    toolLoad(menu, function(data)
+        local rows = {}
+        for _, value in ipairs(data.presets or {}) do
+            local row = value
+            rows[#rows + 1] = button(safeText(row.name), WIDTH - 40, function()
+                local detail = {label("NPC \208\180\208\190\208\177\208\176\208\178\209\143\209\130\209\129\209\143 \208\186 \209\130\208\181\208\186\209\131\209\137\208\181\208\185 \209\129\209\134\208\181\208\189\208\181. \208\157\208\176\209\129\209\130\209\128\208\190\208\185\209\130\208\181 \208\186\208\190\208\187\208\184\209\135\208\181\209\129\209\130\208\178\208\176 \208\184 \208\183\208\176\209\137\208\184\209\130\209\131 \208\189\208\176 \209\129\208\176\208\185\209\130\208\181 \208\184\208\187\208\184 \209\129\208\190\209\133\209\128\208\176\208\189\208\184\209\130\208\181 \209\130\208\181\208\186\209\131\209\137\209\131\209\142 \209\129\209\134\208\181\208\189\209\131.", 12, "#c4b9ed")}
+                for _, member in ipairs(row.roster or {}) do detail[#detail + 1] = label(safeText(member.name) .. " \195\151 " .. member.count, 13, "#f2efff") end
+                detail[#detail + 1] = button("\208\148\208\190\208\177\208\176\208\178\208\184\209\130\209\140 \209\141\209\130\208\190\209\130 \209\129\208\190\209\129\209\130\208\176\208\178 \208\178 \209\129\209\134\208\181\208\189\209\131", WIDTH - 20, function()
+                    toolSend(menu, {command = "preset_apply", preset = row.id, version = row.version}, function() encounterPage(menu) end)
+                end)
+                detail[#detail + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() encounterPage(menu) end)
+                show(menu, safeText(row.name), {menuRows(detail, 330)})
+            end)
+        end
+        rows[#rows + 1] = button("\208\161\208\190\209\133\209\128\208\176\208\189\208\184\209\130\209\140 \209\129\208\190\209\129\209\130\208\176\208\178 \209\130\208\181\208\186\209\131\209\137\208\181\208\185 \209\129\209\134\208\181\208\189\209\139", WIDTH - 20, function()
+            local name = ""
+            show(menu, "\208\157\208\176\208\183\208\178\208\176\208\189\208\184\208\181 \208\178\209\129\209\130\209\128\208\181\209\135\208\184", {toolInput("", "\208\157\208\176\208\191\209\128\208\184\208\188\208\181\209\128: \208\183\208\176\209\129\208\176\208\180\208\176 \209\131 \208\178\208\190\209\128\208\190\209\130", function(value) name = value end),
+                button("\208\161\208\190\209\133\209\128\208\176\208\189\208\184\209\130\209\140 \209\129\208\190\209\129\209\130\208\176\208\178", WIDTH - 20, function()
+                    if name:match("^%s*$") then report("\208\146\208\178\208\181\208\180\208\184\209\130\208\181 \208\189\208\176\208\183\208\178\208\176\208\189\208\184\208\181 \208\178\209\129\209\130\209\128\208\181\209\135\208\184.") return end
+                    toolSend(menu, {command = "preset_save", name = name, from_scene = true}, function() encounterPage(menu) end)
+                end), button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() encounterPage(menu) end)})
+        end)
+        rows[#rows + 1] = button("\208\157\208\176\208\183\208\176\208\180", WIDTH - 20, function() settingsPage(menu) end)
+        show(menu, "\208\161\208\190\209\129\209\130\208\176\208\178\209\139 \208\178\209\129\209\130\209\128\208\181\209\135", {menuRows(rows, 350)})
+    end)
+end
+
 settingsPage = function(menu)
     if not active(menu) then return end
     menu.section = "settings"
     local hud = hudState()
     local mapped = mappedTarget(menu.scene, menu.token)
     local enabled = vitalsEnabled(hud, menu.token)
-    local rows = {}
+    local rows = {
+        button("\208\159\208\190\208\187\208\190\208\182\208\181\208\189\208\184\208\181 \208\184 \209\128\208\176\208\183\208\188\208\181\209\128 \208\191\208\176\208\189\208\181\208\187\208\184 \208\165\208\159", WIDTH - 20, function() hudAppearance(menu) end),
+        button("\208\148\208\184\208\176\208\179\208\189\208\190\209\129\209\130\208\184\208\186\208\176 \208\191\208\190\208\180\208\186\208\187\209\142\209\135\208\181\208\189\208\184\209\143", WIDTH - 20, function() toolsPage(menu) end),
+        button("\208\158\209\130\208\188\208\181\208\189\208\176 \209\131\209\128\208\190\208\189\208\176 \208\184 \208\187\208\181\209\135\208\181\208\189\208\184\209\143", WIDTH - 20, function() historyPage(menu) end),
+    }
+    if sheetBinding(menu) then
+        rows[#rows + 1] = button("\208\152\208\183\208\177\209\128\208\176\208\189\208\189\209\139\208\181 \208\180\208\181\208\185\209\129\209\130\208\178\208\184\209\143", WIDTH - 20, function() favoritePage(menu) end)
+        rows[#rows + 1] = button("\208\161\208\190\209\129\209\130\208\190\209\143\208\189\208\184\209\143 \208\184 \208\180\208\187\208\184\209\130\208\181\208\187\209\140\208\189\208\190\209\129\209\130\209\140", WIDTH - 20, function() conditionPage(menu) end)
+    end
+    if menu.scene and menu.scene.is_dm then
+        rows[#rows + 1] = button("\208\161\208\190\209\133\209\128\208\176\208\189\209\145\208\189\208\189\209\139\208\181 \209\129\208\190\209\129\209\130\208\176\208\178\209\139 \208\178\209\129\209\130\209\128\208\181\209\135", WIDTH - 20, function() encounterPage(menu) end)
+    end
     if sheetBinding(menu) then
         rows[#rows + 1] = button("\208\146\208\184\208\180\208\184\208\188\208\190\209\129\209\130\209\140 \208\188\208\190\208\184\209\133 \208\165\208\159", WIDTH - 20, function() healthPrivacyPage(menu) end)
     end
@@ -4279,7 +4600,7 @@ settingsPage = function(menu)
             end,
         }
     end
-    show(menu, "\208\162\208\190\208\186\208\181\208\189 \208\184 \208\191\208\190\208\186\208\176\208\183\208\176\209\130\208\181\208\187\208\184", rows)
+    show(menu, "\208\162\208\190\208\186\208\181\208\189 \208\184 \208\191\208\190\208\186\208\176\208\183\208\176\209\130\208\181\208\187\208\184", {menuRows(rows, 380)})
 end
 
 local function checkRows(menu, sheet, kind, entries)
@@ -4552,7 +4873,8 @@ openMenuForToken = function(menu)
         local kind = menu.initialSection
         local binding = sheetBinding(menu)
         local sheet = type(binding) == "table" and id(binding.sheet)
-        if kind == "settings" then settingsPage(menu)
+        if kind and kind:match('^favorite') then favoritePage(menu, tonumber(kind:match('%d+')))
+        elseif kind == "settings" then settingsPage(menu)
         elseif sheet and (kind == "spell" or kind == "attack") then openActions(menu, sheet, kind)
         else openSkills(menu, kind) end
     end
@@ -4885,7 +5207,25 @@ local function watchGame()
     dmhub.Schedule(0.5, watchGame)
 end
 
+local function favoriteShortcut(slot)
+    if state.pending and state.pending.sending then return end
+    local token
+    local ok, hovered = pcall(function() return dmhub.tokenHovered end)
+    if ok and controlled(hovered) then token = hovered end
+    if not token and #(dmhub.selectedTokens or {}) == 1 then token = dmhub.GetTokenById(dmhub.selectedTokens[1].charid) end
+    if not controlled(token) or token.isObject or token.onBoard == false then report("\208\146\209\139\208\177\208\181\209\128\208\184\209\130\208\181 \209\129\208\178\208\190\208\185 \209\130\208\190\208\186\208\181\208\189.") return end
+    openTokenMenu(token, 'favorite' .. slot)
+end
+
 local keybinds = rawget(_G, "Keybinds")
+for n = 1, 6 do
+    local slot, command = n, 'slfavorite' .. n
+    local callback = function() favoriteShortcut(slot) end
+    if type(Commands.RegisterMacro) == 'function' then
+        Commands.RegisterMacro{name = command, summary = 'SessionLab favorite action slot ' .. slot, command = callback}
+    else Commands[command] = callback end
+    if keybinds then keybinds.Register{command = command, name = 'SessionLab \226\128\148 \208\184\208\183\208\177\209\128\208\176\208\189\208\189\208\190\208\181 ' .. slot, section = 'gameplay'} end
+end
 if keybinds then
     keybinds.Register{command = COMMAND, name = "SessionLab \226\128\148 \208\188\208\181\208\189\209\142 \209\130\208\190\208\186\208\181\208\189\208\176", section = "gameplay"}
     keybinds.Register{command = ENROLL_COMMAND, name = "SessionLab \226\128\148 \208\178 \209\129\208\181\209\129\209\129\208\184\209\142", section = "gameplay"}
