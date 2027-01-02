@@ -555,8 +555,8 @@ function Content({ kind }: { kind: string }) {
           rarity: "common",
           weight: 100,
           use_limit: 1,
-          requires_approval: true,
-          mechanic_type: "narrative",
+          requires_approval: false,
+          mechanic_type: "table",
           parameters: {},
           secret: "",
           homebrew: true,
@@ -1219,7 +1219,7 @@ export function ContentFields({ kind, value, onChange }: { kind: string; value: 
         <div className="form-grid"><NumberField label="Вес при выдаче" value={value.weight} max={2147483647} step={1} onChange={v => set("weight", v)} /><NumberField label="Количество применений" value={value.use_limit} min={1} max={32767} step={1} onChange={v => set("use_limit", v)} /></div>
         {text("duration", "Длительность", 80)}{text("activation", "Условие активации", undefined, true)}{text("mechanic", "Описание механики", undefined, true)}
         <Toggle label="Для применения нужно одобрение мастера" checked={value.requires_approval} onChange={v => set("requires_approval", v)} />
-        <Field label="Тип механики"><select value={value.mechanic_type} onChange={e => set("mechanic_type", e.target.value)}><option value="narrative">Сюжетный эффект</option><option value="choice3">Выбор из трёх карточек</option>{!["narrative", "choice3"].includes(value.mechanic_type) && <option value={value.mechanic_type}>Текущая механика: {value.mechanic_type}</option>}</select></Field>
+        <Field label="Тип механики"><select value={value.mechanic_type} onChange={e => set("mechanic_type", e.target.value)}><option value="table">Механический эффект</option>{value.mechanic_type !== "table" && <option value={value.mechanic_type}>{value.mechanic_type === "narrative" ? "Сохранённый сюжетный эффект" : value.mechanic_type === "choice3" ? "Сохранённый выбор из трёх" : "Сохранённая механика"}</option>}</select></Field>
         {text("secret", "Секрет для мастера", undefined, true)}
       </Group>
       <details className="settings-reference"><summary>Оформление и дополнительные параметры</summary>

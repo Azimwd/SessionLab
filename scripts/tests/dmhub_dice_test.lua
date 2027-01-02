@@ -28,7 +28,7 @@ Commands={} chat={Send=function() messages=messages+1 end}
 json=function() error('Not a codec') end
 dmhub={Schedule=function(_,fn) queue[#queue+1]=fn end,FromJson=function() return {data={events={},cursor=84}} end}
 net={Get=function(o) count=count+1 request=o assert(o.error and o.failure) end}
-source=source:gsub('local PERSONAL_TOKEN = "PASTE_PERSONAL_SHEET_TOKEN_HERE"','local PERSONAL_TOKEN = "PASTE_PERSONAL_SHEET_TOKEN_HERE"')
+source=source:gsub('local PERSONAL_TOKEN = "PASTE_PERSONAL_SHEET_TOKEN_HERE"','local PERSONAL_TOKEN = "test_personal_dice_key_1234567890123456"')
 local ctx={is_dm=true,campaign="Test",characters={{id=11,name="Hero",folder=10},{id=22,name="Goblin",folder=20}},folders={{id=10,name="Игроки"},{id=20,name="NPC"}}}
 local lastPost,postCount=nil,0
 net.Get=function(o)
@@ -64,10 +64,11 @@ local function result(id,visibility)
 end
 lastPost.success({data=result(101,'dm')})
 assert(messages==0 and not state.rollBusy and state.cards[1].visibility=='dm','Private result must not reach chat')
+assert(#state.diceStack==0 and state.dice[20]==nil and state.modifier=='0','Reset confirmed dice counts')
 press('Подключить') assert(request.url:find('/dice/events/',1,true))
 request.success({data={events={result(101,'dm'),result(102,'dm')},cursor=102}})
 assert(messages==0,'GM private feed must not post hidden events to chat')
-press('Только мастер') press('Бросить')
+press('Только мастер') press('D20') press('D20 x1') press('Бросить')
 local key=lastPost.headers['Idempotency-Key'] local body=lastPost.data
 lastPost.error('Timeout') assert(state.rollPending and not state.rollBusy)
 press('D20 x2') assert(state.dice[20]==2,'Do not change an unresolved request')
@@ -92,8 +93,20 @@ press('Обновить список персонажей') assert(state.actorId
 press('Выбрать персонажа / мастера >') assert(not find(panel,'Мастер') and not find(panel,'Goblin'))
 press('Hero')
 local previousMessages=messages
-press('Бросить') lastPost.success({data=result(105,'public')})
+press('D20') press('Бросить') lastPost.success({data=result(105,'public')})
 assert(messages==previousMessages,'Player instances must not duplicate the master chat relay')
 check(panel)
+-- Only the last click's inactivity timer may submit; clear/close cancel it.
+local beforeAuto=postCount
+press('D20') local staleAuto=queue[#queue]
+press('D8') local latestAuto=queue[#queue]
+staleAuto() assert(postCount==beforeAuto)
+latestAuto() assert(postCount==beforeAuto+1 and lastPost.data.formula=='1d20+1d8')
+lastPost.success({data=result(106,'public')}) latestAuto()
+assert(postCount==beforeAuto+1 and #state.diceStack==0)
+press('D6') local cancelled=queue[#queue] press('Очистить') cancelled()
+assert(postCount==beforeAuto+1)
+press('D20') local afterClose=queue[#queue]
 panel:DestroySelf() assert(state.diceHost==nil and state.formulaLabel==nil)
+afterClose() assert(postCount==beforeAuto+1)
 print('PASS: accumulated mixed dice, modifier, actor folders, private chat suppression, personal polling, idempotent retry, 50-die limit, bounds and lifecycle')

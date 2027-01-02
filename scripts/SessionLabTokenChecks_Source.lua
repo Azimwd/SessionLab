@@ -1,6 +1,7 @@
 -- SessionLab Token Checks. Install the generated ASCII Main file as a separate mod.
 local URL = "https://sessionlab.up.railway.app"
 local TOKEN = "PASTE_PERSONAL_SHEET_TOKEN_HERE"
+-- @include SessionLabTheme_Source.lua
 -- @include SessionLabConnection_Source.lua
 
 local SHEETS = "/api/integrations/dmhub/sheets/"
@@ -491,9 +492,10 @@ end
 
 -- Construct a sparkle with the basic square sprite, which is available in every theme.
 local function iconPanel(asset, color, size)
-    if asset then
+    local resolved = asset and resolveActionImage(asset)
+    if resolved then
         return gui.Panel{width = size, height = size, halign = "center", valign = "center",
-            bgimage = resolveActionImage(asset), bgcolor = color, interactable = false}
+            bgimage = resolved, bgcolor = color, interactable = false}
     end
     return gui.Panel{
         width = size, height = size, halign = "center", valign = "center", flow = "none",
@@ -510,6 +512,7 @@ local function actionIcon(action, rules)
     if type(rules.icon_asset) == "string" and rules.icon_asset ~= "" then
         local resolved = resolveActionImage(rules.icon_asset)
         if resolved then return resolved, "white" end
+        return nil, "#f5ecff"
     end
     local icon = spellIcons[rules.icon]
     if icon then return icon[1], icon[2] end
@@ -1829,7 +1832,8 @@ openPopup = function(menu)
         children = {
             label("SESSIONLAB  /  " .. menu.name, 15, "#f2efff"),
             label("Перетащите окно за заголовок", 11, "#b6accd"),
-            menu.content,
+              button("Оформление", WIDTH - 20, sltheme.open),
+              menu.content,
             button("Закрыть", WIDTH - 20, function() close(menu) end),
         },
     }

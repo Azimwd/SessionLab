@@ -1,0 +1,14 @@
+PASS: all standard polyhedra, collisions, bounds, incremental preview, committed faces, dedupe, preferences, both themes, window controls
+PASS: accumulated mixed dice, modifier, actor folders, private chat suppression, personal polling, idempotent retry, 50-die limit, bounds and lifecycle
+SessionLab HTTP: HTTP error
+PASS: compact card bounds, full description toggle, save outcomes, legacy fallback, stable empty polling, connect/stop, lifecycle
+SessionLab sheet loaded · /slsheet start
+PASS: stable slot-change subtree, condition deltas, folder groups, editable forms, idempotent retry, 45-action scroll, lifecycle and layout
+SessionLab room loaded · /slroom
+PASS: nonmodal room, transparency, role preview, folders, stable forms/polls, NPC counts, idempotent retry, compact tracker, lifecycle and bounds
+SessionLab sheet loaded · /slsheet start
+SessionLab room loaded · /slroom
+SessionLab sheet loaded · /slsheet start
+SessionLab room loaded · /slroom
+PASS: token UI, combat, enrollment and all four mods sharing a saved personal key
+PASS: shared music, isolated volume, role guards, folders, literal Cyrillic search, favorites, import errors, stable tick, lifecycle

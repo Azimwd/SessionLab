@@ -134,7 +134,8 @@ def choose(roll, index):
 def use_effect(roll, note="", request_approval=False):
     if roll.session.status != "active" or roll.status != "active":
         raise ValidationError("Эффект недоступен")
-    if roll.snapshot.get("parameters", {}).get("standard_index") in [90, 91]:
+    params = roll.snapshot.get("parameters", {})
+    if params.get("deck_revision", 1) < 3 and params.get("standard_index") in [90, 91]:
         raise ValidationError("Для передачи или обмена используйте запрос обмена")
     if roll.snapshot.get("requires_approval") or request_approval:
         if not note.strip():
@@ -208,7 +209,8 @@ def finish_session(session):
 def request_exchange(source, offered, target, requested=None):
     index = source.snapshot.get("parameters", {}).get("standard_index")
     if (
-        index not in [90, 91]
+        source.snapshot.get("parameters", {}).get("deck_revision", 1) >= 3
+        or index not in [90, 91]
         or source.status != "active"
         or source.session.status != "active"
     ):

@@ -63,7 +63,7 @@ export default function Effects() {
     <>
       <Header
         title="Эффекты сессии"
-        subtitle="Временные дары, лёгкие осложнения и сделки с понятной ценой."
+        subtitle="Механические бонусы и штрафы к проверкам, защите, урону и лечению."
         action={<Badge>Новая колода · 120 карточек</Badge>}
       />
       <section className="effect-stage">
@@ -77,7 +77,7 @@ export default function Effects() {
           <p>
             В каждой карточке указано, когда её применить и сколько она действует.
             <br />
-            Бонусы не меняют характеристики навсегда. Спорные последствия согласуйте с мастером.
+            Бонусы и штрафы действуют ограниченное время и применяются к вашему персонажу.
           </p>
           <Button
             disabled={!a.session || !a.character || draw.isPending}
@@ -216,7 +216,7 @@ export default function Effects() {
                     r.session === a.session?.id && (
                       <Button
                         onClick={() =>
-                          [90, 91].includes(s.parameters?.standard_index)
+                          (s.parameters?.deck_revision || 1) < 3 && [90, 91].includes(s.parameters?.standard_index)
                             ? setExchange(r)
                             : setUsing(r)
                         }

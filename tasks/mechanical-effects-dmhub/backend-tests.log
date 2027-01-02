@@ -1,0 +1,10 @@
+....................................ss....................               [100%]
+============================== warnings summary ===============================
+lab/tests/test_api.py: 20 warnings
+lab/tests/test_dmhub.py: 6 warnings
+lab/tests/test_dmhub_dice.py: 3 warnings
+  D:\project\Django\SessionLab\.venv\Lib\site-packages\django\core\handlers\base.py:61: UserWarning: No directory at: D:\project\Django\SessionLab\backend\staticfiles\
+    mw_instance = middleware(adapted_handler)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+56 passed, 2 skipped, 29 warnings in 28.05s

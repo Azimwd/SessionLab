@@ -13,5 +13,6 @@ staticfiles/
 *.tsbuildinfo
 coverage/
 .DS_Store
+backups/
 
 !.env.local.example

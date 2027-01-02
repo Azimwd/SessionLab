@@ -210,7 +210,7 @@ answer({characters={{id=4,name="Hero sheet"},{id=5,name="Other sheet"}}})
 press("Hero sheet · #4")
 answer(dmScene)
 local athletics=assert(find(world.latest,"Атлетика"))
-assert(athletics.styles[1].color=="#ffffff" and athletics.styles[1].priority>0)
+assert(athletics.styles[1].color=="#f1eee6" and athletics.styles[1].priority>0)
 local scroll = assert(findBy(world.latest,function(p) return p.vscroll end))
 dmhub.mouseWheel=-1
 scroll.vscrollPosition=0.70

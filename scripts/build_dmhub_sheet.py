@@ -1,14 +1,11 @@
 """Build the ASCII-only DMHub Main chunk. No runtime dependencies."""
 from pathlib import Path
+from dmhub_build import expand
 
 
 def build(destination=None):
     root = Path(__file__).resolve().parent
-    source = (root / 'SessionLabSheet_Window_Source.lua').read_text(encoding='utf-8')
-    source = source.replace('-- @include SessionLabConnection_Source.lua',
-                            (root / 'SessionLabConnection_Source.lua').read_text(encoding='utf-8'))
-    source = source.replace('-- @include SessionLabSheet_Editor_Source.lua',
-                            (root / 'SessionLabSheet_Editor_Source.lua').read_text(encoding='utf-8'))
+    source = expand('SessionLabSheet_Window_Source.lua')
     source = '\n'.join(line.strip() for line in source.splitlines() if line.strip()
                        and (not line.lstrip().startswith('--') or line.strip() == '-- End.')) + '\n'
     text = '-- ASCII source: Russian labels use Lua UTF-8 byte escapes.\n' + ''.join(

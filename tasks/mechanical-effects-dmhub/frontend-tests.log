@@ -1,0 +1,78 @@
+
+> sessionlab@1.0.0 test
+> vitest run
+
+
+ RUN  v3.2.7 D:/project/Django/SessionLab/frontend
+
+ ✓ src/features/room/useRoomSync.test.tsx (4 tests) 238ms
+stderr | src/app.test.tsx > Connected routes > shows the complete Russian rules for a spell without automatic calculation
+You have Reduced Motion enabled on your device. Animations may not appear as expected.. For more information and steps for solving, visit https://motion.dev/troubleshooting/reduced-motion-disabled
+
+ ✓ src/pages/Sheets.test.tsx (1 test) 935ms
+   ✓ opens the original as the first NPC and removes the tab of a retired copy  933ms
+ ✓ src/pages/Campaigns.test.tsx (3 tests) 1486ms
+   ✓ requires the exact name and only sends DELETE on explicit confirmation  1067ms
+ ✓ src/features/room/SessionTools.test.tsx (5 tests) 1445ms
+   ✓ selects the first available higher spell slot without leaving the cast button stuck  608ms
+   ✓ edits a saved encounter through fields and sends the selected NPC count  355ms
+ ✓ src/features/settings/Fields.test.tsx (11 tests) 2606ms
+   ✓ Campaign settings forms > preserves inherited settings unless explicitly overridden  1245ms
+   ✓ Campaign settings forms > edits category weights and warns when every weight is zero  420ms
+ ✓ src/components/ui.test.tsx (14 tests) 1187ms
+   ✓ UI behavior > retries a failed load inside a form without submitting it  401ms
+ ✓ src/features/settings/ContentFields.test.tsx (2 tests) 893ms
+   ✓ restores archived effects and submits the restored state  807ms
+ ✓ src/features/effects/EffectReveal.test.tsx (7 tests) 3657ms
+   ✓ D&D effect card drop > animates the confirmed card, then exposes its full mechanic once  1261ms
+   ✓ D&D effect card drop > skips immediately without closing or selecting another outcome  644ms
+   ✓ D&D effect card drop > replays the same confirmed card without selecting another outcome  969ms
+   ✓ D&D effect card drop > keeps all server-provided choices and shows the accepted choice without replaying  348ms
+ ✓ src/features/room/Scene.test.tsx (19 tests) 2726ms
+   ✓ master can add several NPC instances with type-specific resistance  302ms
+   ✓ hides private health in the master card and editor without sending replacement values  458ms
+   ✓ saves different modes for individual attack rolls in the spell editor  389ms
+ ✓ src/features/sheets/DmhubIconPicker.test.tsx (6 tests) 3527ms
+   ✓ finds a DMHub icon by Russian keywords and saves its registered ID with the ability  1490ms
+   ✓ renders the configured preview and saves the DMHub asset key  393ms
+   ✓ pages through a large group and resets the page when the search or variant changes  1035ms
+ ✓ src/features/room/DiceTray.test.ts (2 tests) 8ms
+ ✓ src/app.test.tsx (36 tests) 27433ms
+   ✓ Connected routes > shows the complete Russian rules for a spell without automatic calculation  1561ms
+   ✓ Connected routes > loads campaign lobby and lets the player enter the room  1160ms
+   ✓ Connected routes > navigates into effects through router  760ms
+   ✓ Connected routes > reveals the server-confirmed effect with only one draw request  461ms
+   ✓ Connected routes > saves theme and reduced motion using profile API  580ms
+   ✓ Connected routes > restores unfinished blackjack from server after a fresh mount  539ms
+   ✓ Connected routes > opens a campaign DM panel when role is dm  497ms
+   ✓ master landing has separate tools and can switch to player view  602ms
+   ✓ persists a dark theme on the server and restores it after remount  327ms
+   ✓ filters initiative setup and group sheets using real campaign folders  1092ms
+   ✓ opens compact header menus and routes the management label to campaign settings  354ms
+   ✓ archives an owned character from the profile after confirmation  347ms
+   ✓ searches the spell catalog on the server with combined filters  391ms
+   ✓ lets a master filter table cards by folder and hide a character without taking away their dice  551ms
+   ✓ lets a master hide the entire table from player view  451ms
+   ✓ lets a master publish a folder, then players can select it without seeing hidden folders  572ms
+   ✓ sheet edits use real inputs and preserve a draft  677ms
+   ✓ uses a saved spell through the API with one click and renders separate rolls  740ms
+   ✓ keeps hit controls visible and casts a spell from the classic overview  914ms
+   ✓ lets the owner hide HP from others while keeping their own health controls  483ms
+   ✓ saves health privacy immediately even when another sheet field is invalid  518ms
+   ✓ persists health privacy when the owner immediately leaves the sheet  426ms
+   ✓ returns the privacy checkbox to the confirmed value when saving fails  698ms
+   ✓ removes cached private HP from the master sheet and saves other stats without health fields  1811ms
+   ✓ edits scores, saves, skill expertise and combat resources directly on the overview  2122ms
+   ✓ edits conditions and notes on the overview and saves them automatically  1581ms
+   ✓ keeps newer edits made while an automatic save is in flight  2008ms
+   ✓ restores spell slots from the overview with confirmation  820ms
+   ✓ keeps all spells in a compact searchable list with details and editing on the overview  764ms
+   ✓ opens existing creation and deletion flows from the overview  1019ms
+   ✓ explains why a spell cannot be applied without an active session  591ms
+   ✓ saves the main magic characteristic from the overview  1176ms
+
+ Test Files  12 passed (12)
+      Tests  110 passed (110)
+   Start at  16:52:49
+   Duration  40.51s (transform 14.06s, setup 17.64s, collect 43.00s, tests 46.14s, environment 68.12s, prepare 8.06s)
+

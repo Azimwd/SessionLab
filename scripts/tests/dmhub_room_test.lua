@@ -46,7 +46,7 @@ local data={revision=1,session={id=7,name='Session'},role='dm',master_view=true,
  npcs={{id=22,name='Goblin',folder=2,kind='npc',level=1,hp_current=7,hp_max=7,hp_temp=0,armor_class=11,speed=30,initiative=3,table_visible=false,conditions={'Ослеплён'}}},
  initiative={version=0,running=false,round_number=0,entries={}}}
 get.success({data=data}) check(S.window)
-assert(S.window.bgcolor=='#101217ff' and S.window.styles[1].opacity==1,'Expanded background must be opaque')
+assert(S.window.bgcolor=='#1c1c1c' and S.window.styles[1].opacity==1,'Expanded background must be opaque graphite')
 assert(find(S.window,'Вид игрока') and find(S.window,'Скрыт'))
 local body=S.body local child=body.children[1]
 S.data.revision=2 S.reading=false Commands.slroom('refresh') get.success({data=data})
@@ -69,7 +69,7 @@ find(S.window,'Повторить запрос').press() assert(post.headers['Id
 post.success({data={version=2}})
 data.initiative={version=2,running=true,round_number=1,current=99,entries={{id=99,name='Hero',initiative=18},{id=100,name='Goblin 1',initiative=11}}}
 get.success({data=data}) check(S.window)
-find(S.window,'Свернуть').press() assert(S.compact and S.window.width==400 and S.window.bgcolor=='#101217e8' and not S.window.blocksGameInteraction)
+find(S.window,'Свернуть').press() assert(S.compact and S.window.width==400 and S.window.bgcolor=='#1c1c1c' and not S.window.blocksGameInteraction)
 assert(find(S.window,'Hero') and find(S.window,'Раунд 1 · Бой'))
 local controls
 for _,c in ipairs(S.window.children) do
@@ -78,7 +78,7 @@ end
 assert(controls and find(controls,'Следующий ход') and find(controls,'Закрыть'),'Compact actions must share one aligned row')
 local width=0 for _,c in ipairs(controls.children) do width=width+c.width end
 assert(width==376,'Compact actions must exactly fill the inner width')
-assert(S.window.styles[1].cornerRadius==12 and S.window.styles[1].borderWidth==1)
+assert(S.window.styles[1].cornerRadius==3 and S.window.styles[1].borderWidth==1)
 check(S.window)
 find(S.window,'Следующий ход').press() assert(post.data.action=='next' and post.data.version==2)
 post.success({data={version=3}}) get.success({data=data})

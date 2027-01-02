@@ -2,7 +2,9 @@
 local URL = "https://sessionlab.up.railway.app"
 local TOKEN = "PASTE_NEW_TOKEN_HERE"
 local PERSONAL_TOKEN = "PASTE_PERSONAL_SHEET_TOKEN_HERE"
+-- @include SessionLabTheme_Source.lua
 -- @include SessionLabConnection_Source.lua
+-- @include SessionLabDiceFX_Source.lua
 local INTERVAL = 3
 local CHAT_ENABLED = true
 local HISTORY = 6
@@ -21,7 +23,7 @@ local function personalKey()
 end
 
 local dock = rawget(_G, "DockablePanel")
-local ui = rawget(_G, "gui")
+local ui = gui
 local W = 320
 local function fmt(value)
     return type(value) == "number" and string.format("%g", value) or tostring(value or "")
@@ -152,8 +154,22 @@ local function updatePanel()
     if state.connectButton then state.connectButton.text=state.active and "Остановить" or "Подключить" end
 end
 local diceTypes={4,6,8,20,10,12,100}
-state.dice={} state.diceStack={} state.visibility="public" state.modifier="0"
-local renderDice
+state.dice={} state.diceStack={} state.visibility="public" state.modifier="0" state.autoNonce=0
+local renderDice,sendDice
+local function cancelAuto()
+    state.autoNonce=state.autoNonce+1
+end
+local function autoRoll()
+    cancelAuto()
+    if not diceFX.options().auto then return end
+    local nonce,scope,token=state.autoNonce,connection.scope(URL),personalKey()
+    dmhub.Schedule(diceFX.options().idle,function()
+        if rawget(_G,"SessionLabBridgeRuntime")==state and state.autoNonce==nonce
+            and scope==connection.scope(URL) and token==personalKey() and state.diceHost
+            and diceFX.options().auto and #state.diceStack>0
+            and not state.actorMenu and not state.rollPending and not state.rollBusy then sendDice() end
+    end)
+end
 local function diceFormula()
     local parts,seen={},{}
     for _,sides in ipairs(state.diceStack) do local count=state.dice[sides] or 0
@@ -173,6 +189,7 @@ local function updateDice()
     if state.diceStatus then state.diceStatus.text=state.diceMessage or "" end
 end
 local function loadDiceContext()
+    cancelAuto()
     local token, scope = personalKey(), connection.scope(URL)
     if not token then state.diceMessage="Подключите личный ключ через /slconnect." updateDice() return end
     local function current()
@@ -198,8 +215,9 @@ local function loadDiceContext()
     local ok=pcall(function() net.Get{url=URL.."/api/integrations/dmhub/sheets/",headers={Authorization="Bearer "..token,Accept="application/json"},success=success,error=failure,failure=failure} end)
     if not ok then failure() end
 end
-local function sendDice()
+sendDice=function()
     if state.rollBusy then return end
+    cancelAuto()
     local token, scope = personalKey(), connection.scope(URL)
     if not token then connection.open(URL) return end
     if not state.context then state.diceMessage="Сначала загрузите персонажей." updateDice() return end
@@ -222,6 +240,7 @@ local function sendDice()
     local function failure(reason)
         if not current() then return end
         finished=true state.rollBusy=false
+        pcall(diceFX.fail)
         state.diceMessage="Запрос не подтверждён: "..tostring(reason or "ошибка сети"):sub(1,150)..". Повтор использует тот же ключ."
         updateDice()
     end
@@ -230,8 +249,10 @@ local function sendDice()
         local ok,reply=pcall(function() return type(raw)=="table" and raw or dmhub.FromJson(raw) end)
         if not ok or type(reply)~="table" or type(reply.data)~="table" or not reply.data.id then failure("неверный ответ API") return end
         finished=true state.rollBusy=false state.rollPending=nil
+        state.dice={} state.diceStack={} state.modifier="0"
+        if state.modifierInput then state.modifierInput.text="0" end
         state.diceMessage=reply.data.visibility=="dm" and "Бросок сохранён: только мастеру." or "Бросок сохранён: вся комната."
-        onEvent(reply.data) updateDice()
+        onEvent(reply.data,true) updateDice()
     end
     local ok,err=pcall(function() net.Post{url=URL.."/api/integrations/dmhub/dice/",data=pending.body,
         headers={Authorization="Bearer "..token,Accept="application/json",["Content-Type"]="application/json",["Idempotency-Key"]=pending.key},success=success,error=failure,failure=failure} end)
@@ -248,7 +269,8 @@ renderDice=function()
             local b=button("D"..sides,width,function()
                 if state.rollBusy or state.rollPending then return end
                 if #state.diceStack>=50 then state.diceMessage="Максимум 50 кубиков за бросок." updateDice() return end
-                state.dice[sides]=(state.dice[sides] or 0)+1 state.diceStack[#state.diceStack+1]=sides updateDice()
+                state.dice[sides]=(state.dice[sides] or 0)+1 state.diceStack[#state.diceStack+1]=sides
+                pcall(diceFX.previewAdd,sides) updateDice() autoRoll()
             end,false,"slbc-die")
             state.dieButtons[sides]=b children[#children+1]=b
         end
@@ -261,9 +283,9 @@ renderDice=function()
         for _,c in ipairs(state.context.characters or {}) do if c.id==state.actorId then actor=c.name end end
     end
     rows[#rows+1]=label("От лица: "..actor,W,12)
-    rows[#rows+1]=button("Выбрать персонажа / мастера >",W,function() if state.rollBusy or state.rollPending then return end state.actorMenu=not state.actorMenu renderDice() end,true)
+    rows[#rows+1]=button("Выбрать персонажа / мастера >",W,function() if state.rollBusy or state.rollPending then return end cancelAuto() state.actorMenu=not state.actorMenu renderDice() end,true)
     if state.actorMenu and state.context then
-        if state.context.is_dm then rows[#rows+1]=button("Мастер",W,function() state.actorId=nil state.actorMenu=false renderDice() end) end
+        if state.context.is_dm then rows[#rows+1]=button("Мастер",W,function() state.actorId=nil state.actorMenu=false renderDice() autoRoll() end) end
         local groups={}
         for _,f in ipairs(state.context.folders or {}) do groups[#groups+1]={id=tonumber(f.id),name=f.name,items={}} end
         groups[#groups+1]={id=0,name="Без папки",items={}}
@@ -274,32 +296,42 @@ renderDice=function()
         for _,g in ipairs(groups) do if #g.items>0 then
             rows[#rows+1]=label(g.name,W,12,"#ABA2FF")
             for _,c in ipairs(g.items) do local character=c
-                rows[#rows+1]=button(c.name,W,function() state.actorId=character.id state.actorMenu=false renderDice() end,true)
+                rows[#rows+1]=button(c.name,W,function() state.actorId=character.id state.actorMenu=false renderDice() autoRoll() end,true)
             end
         end end
     end
     local visibilityButton
     visibilityButton=button(state.visibility=="dm" and "Только мастер" or "Вся комната",184,function()
         if state.rollBusy or state.rollPending then return end
+        cancelAuto()
         state.visibility=state.visibility=="public" and "dm" or "public"
         visibilityButton.text=state.visibility=="dm" and "Только мастер" or "Вся комната"
+        autoRoll()
     end,false,"slbc-die")
     local modifier=ui.Input{text=state.modifier,width=70,height=34,fontSize=13,hmargin=0,vmargin=3,hpad=0,vpad=0,
-        edit=function(e) if not state.rollBusy and not state.rollPending then state.modifier=e.text updateDice() end end,
-        change=function(e) if not state.rollBusy and not state.rollPending then state.modifier=e.text updateDice() end end}
+        edit=function(e) if not state.rollBusy and not state.rollPending then state.modifier=e.text updateDice() autoRoll() end end,
+        change=function(e) if not state.rollBusy and not state.rollPending then state.modifier=e.text updateDice() autoRoll() end end}
+    state.modifierInput=modifier
     rows[#rows+1]=ui.Panel{width=W,height="auto",flow="horizontal",hmargin=0,vmargin=0,hpad=0,vpad=0,
         children={visibilityButton,ui.Panel{width=8,height=1},label("Бонус",50,12),ui.Panel{width=8,height=1},modifier}}
     state.rollButton=button("Бросить",124,sendDice)
     rows[#rows+1]=ui.Panel{width=W,height="auto",flow="horizontal",hmargin=0,vmargin=0,hpad=0,vpad=0,children={
         button("Убрать 1",90,function()
             if state.rollBusy or state.rollPending then return end
-            local sides=table.remove(state.diceStack) if sides then state.dice[sides]=state.dice[sides]-1 end updateDice()
+            cancelAuto()
+            local sides=table.remove(state.diceStack) if sides then state.dice[sides]=state.dice[sides]-1 end
+            pcall(diceFX.cancel)
+            for _,die in ipairs(state.diceStack) do pcall(diceFX.previewAdd,die) end
+            updateDice() if #state.diceStack>0 then autoRoll() end
         end,false,"slbc-die"),ui.Panel{width=8,height=1},button("Очистить",90,function()
             if state.rollBusy then return end
+            cancelAuto() pcall(diceFX.cancel)
             state.dice={} state.diceStack={} state.modifier="0" state.rollPending=nil
             state.diceMessage="Набор очищен. Если был сбой запроса, проверьте журнал сессии." renderDice()
         end,false,"slbc-die"),ui.Panel{width=8,height=1},state.rollButton}}
     rows[#rows+1]=button("Обновить список персонажей",W,loadDiceContext,true)
+    rows[#rows+1]=button("Кубики: оформление и анимация",W,function() cancelAuto() diceFX.settings() end,true)
+    rows[#rows+1]=button("Открыть окно бросков",W,diceFX.open,true)
     state.diceStatus=label(state.diceMessage or "",W,11,"#A0A6B2") rows[#rows+1]=state.diceStatus
     state.diceHost.children=rows updateDice()
 end
@@ -314,7 +346,7 @@ if dock and ui then
             state.connectButton=button(state.active and "Остановить" or "Подключить",W,function() handleAction(state.active and "stop" or "start") end)
             state.body=column({},W,"center")
             state.diceHost=column({},W,"center")
-            local children={label("Результаты сессии",W,20),state.status,state.connectButton,state.diceHost,state.body}
+            local children={label("Результаты сессии",W,20),button("Оформление",W,sltheme.open,true),state.status,state.connectButton,state.diceHost,state.body}
             -- Own one bounded viewport: clip immediately, including at scroll position zero.
             -- Dock's auto-height content wrapper otherwise lets card backgrounds paint over the frame.
             local panel=ui.Panel{width="100%-8",height="100%-8",flow="vertical",halign="center",valign="top",hmargin=4,vmargin=4,hpad=0,vpad=0,
@@ -335,7 +367,9 @@ if dock and ui then
                 },
                 destroy=function()
                     if state.status==status then state.status,state.connectButton,state.body,state.diceHost=nil,nil,nil,nil
-                        state.dieButtons={} state.formulaLabel=nil state.rollButton=nil state.diceStatus=nil end
+                        cancelAuto()
+                        if diceFX.phase=="preview" then pcall(diceFX.cancel) end
+                        state.dieButtons={} state.formulaLabel=nil state.rollButton=nil state.diceStatus=nil state.modifierInput=nil end
                 end}
             renderHistory() renderDice() updatePanel()
             if personalKey() and not state.context then loadDiceContext() end
@@ -344,10 +378,12 @@ if dock and ui then
     }
 end
 
-onEvent=function(ev)
+onEvent=function(ev,localResult)
+    if localResult then pcall(diceFX.confirm,ev) end
     local id = ev.id and fmt(ev.id)
     if id and state.seen[id] then return end
     if id then state.seen[id] = true end
+    if not localResult then pcall(diceFX.event,ev) end
     local actor = tostring(ev.actor or "SessionLab")
     local title = tostring(ev.title or "Бросок")
     local summary = tostring(ev.summary or ev.text or ""):gsub("%s+", " ")
@@ -472,6 +508,8 @@ handleAction = function(args)
     poll(state.run)
 end
 connection.onChange("bridge", URL, function()
+    cancelAuto() pcall(diceFX.reset)
+    state.dice={} state.diceStack={} state.modifier="0"
     state.context, state.actorId, state.rollPending, state.rollBusy = nil, nil, nil, false
     state.seen, state.cards = {}, {}
     renderHistory()

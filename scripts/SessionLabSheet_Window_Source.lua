@@ -1,6 +1,7 @@
 -- SessionLab sheet for the DMHub editor. Check the last line before saving.
 local URL="https://sessionlab.up.railway.app"
 local TOKEN="PASTE_PERSONAL_SHEET_TOKEN_HERE"
+-- @include SessionLabTheme_Source.lua
 -- @include SessionLabConnection_Source.lua
 local previous=rawget(_G,"SLsheet")
 if previous then previous.on=false if previous.window then pcall(function() previous.window:DestroySelf() end) end end
@@ -607,7 +608,7 @@ DockablePanel.Register{name="SessionLab · лист",minWidth=300,maxWidth=420,v
  local launchStatus=gui.Label{text="SUBSessionLab · лист",width=264,height="auto",fontSize=14,color="#A0A6B2",interactable=false,vmargin=3}
  S.launchStatus=launchStatus
  return gui.Panel{width=288,height="auto",flow="vertical",halign="center",bgimage="panels/square.png",bgcolor="#101217ff",hpad=12,vpad=12,
-  children={gui.Label{text="SessionLab · лист",width=264,height="auto",fontSize=23,color="#9085FF",interactable=false,vmargin=3},launchStatus,
+  children={gui.Label{text="SessionLab · лист",width=264,height="auto",fontSize=23,color="#9085FF",interactable=false,vmargin=3},launchStatus,button("Оформление",260,sltheme.open),
    gui.Button{text="Открыть лист",width=260,height=34,fontSize=13,color="#F4F5F7",hoverCursor="default",vmargin=3,hmargin=2,
     bgimage="panels/square.png",bgcolor="#695CF5ff",cornerRadius=6,borderWidth=1,borderColor="#9085FFff",
     styles={{selectors={"hover"},bgcolor="#8071FFff"}},press=function() openWindow() end}},

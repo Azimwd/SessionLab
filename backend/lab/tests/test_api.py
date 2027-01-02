@@ -171,8 +171,10 @@ def test_roll_retries_limit_snapshot_and_secret(world):
 
 def test_effect_approval_expiry_and_choice(world):
     dm, p, o, c, char, s = world
+    legacy = EffectDefinition.objects.create(code='custom-approval-fixture', campaign=c,
+        title='Legacy custom approval', description='Fixture', requires_approval=True)
     roll = effects.roll_effect(
-        s, char, EffectDefinition.objects.get(code="std-effect-011")
+        s, char, legacy
     )
     pc = client(p)
     dc = client(dm)
@@ -197,9 +199,9 @@ def test_effect_approval_expiry_and_choice(world):
     )
     roll.refresh_from_db()
     assert roll.status == "active"
-    choice = effects.roll_effect(
-        s, char, EffectDefinition.objects.get(code="std-effect-119"), bonus=True
-    )
+    legacy_choice = EffectDefinition.objects.create(code='custom-choice-fixture', campaign=c,
+        title='Legacy custom choice', description='Fixture', mechanic_type='choice3', requires_approval=False)
+    choice = effects.roll_effect(s, char, legacy_choice, bonus=True)
     effects.use_effect(choice)
     effects.finish_session(s)
     s2 = GameSession.objects.create(campaign=c, name="Next", status="active")
@@ -486,9 +488,9 @@ def test_exchange_consent_and_dm(world):
     dm, p, o, c, char, s = world
     Membership.objects.create(campaign=c, user=o)
     target = Character.objects.create(campaign=c, owner=o, name="Other")
-    src = effects.roll_effect(
-        s, char, EffectDefinition.objects.get(code="std-effect-091")
-    )
+    legacy_exchange = EffectDefinition.objects.create(code='custom-exchange-fixture', campaign=c,
+        title='Legacy custom exchange', description='Fixture', parameters={'standard_index':91,'deck_revision':2})
+    src = effects.roll_effect(s, char, legacy_exchange)
     gift = effects.roll_effect(
         s, char, EffectDefinition.objects.get(code="std-effect-012"), bonus=True
     )

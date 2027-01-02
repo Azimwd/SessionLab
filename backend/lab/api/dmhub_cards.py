@@ -33,6 +33,39 @@ def _detail(roll):
 DEFENSES = {'resistance': 'сопротивление', 'immunity': 'иммунитет', 'vulnerability': 'уязвимость'}
 
 
+def animation_dice(payload):
+    """Only already-public dice values; never export arbitrary event fields."""
+    dice = []
+    def append(roll, label):
+        if not isinstance(roll, dict):
+            return
+        terms = roll.get('terms')
+        if not terms and isinstance(roll.get('values'), list):
+            terms = [{'sides': 20, 'values': roll['values']}]
+        chosen = False
+        for term in terms or []:
+            sides = term.get('sides')
+            if type(sides) is not int or not 2 <= sides <= 100:
+                continue
+            for value in term.get('values', []):
+                if type(value) is not int or not 1 <= value <= sides or len(dice) >= 200:
+                    continue
+                kept = True
+                if roll.get('mode') in ('advantage', 'disadvantage'):
+                    kept = not chosen and value == roll.get('chosen')
+                    chosen = chosen or kept
+                dice.append({'sides': sides, 'value': value, 'kept': kept, 'label': label})
+    for part in payload.get('parts') or [payload]:
+        append(part.get('roll'), 'Бросок')
+        append(part.get('damage'), 'Урон / лечение')
+        for roll in part.get('upcast', []):
+            append(roll, 'Усиление')
+        for effect in part.get('effects', []):
+            append(effect.get('roll'), 'Дополнительный эффект')
+            append(effect.get('critical_bonus'), 'Критический урон')
+    return dice
+
+
 def _attack_damage_rows(rows, part, suffix, resolution):
     if resolution is None:
         for effect in part.get('effects', []):
@@ -69,7 +102,7 @@ def _attack_damage_rows(rows, part, suffix, resolution):
 
 def result_card(event, resolutions=None):
     p = event.payload
-    card = {'rows': [], 'saves': [], 'tags': [],
+    card = {'rows': [], 'saves': [], 'tags': [], 'dice': animation_dice(p),
             'description': _text(p.get('description')),
             'components': _text(p.get('components'), 1000),
             'notice': _text(p.get('adjudication') or p.get('mechanics_note'), 2000),

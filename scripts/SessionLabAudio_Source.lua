@@ -1,6 +1,7 @@
 -- SessionLab Audio. Uses DMHub's uploaded audio and native shared playback.
 -- Install as a NEW mod. No URL, tokens, backend, or changes to system mods.
 local mod=dmhub.GetModLoading()
+-- @include SessionLabTheme_Source.lua
 local old=rawget(_G,"SessionLabAudioRuntime")
 if old then old.active=false if old.window then pcall(function() old.window:DestroySelf() end) end end
 local S={active=true,panels={},folder="*",query="",tab="library",status="Готово",uploading=false}
@@ -402,6 +403,6 @@ end
 DockablePanel.Register{name="SessionLab · музыка",minWidth=300,maxWidth=420,vscroll=true,content=function()
  return gui.Panel{width=288,height="auto",flow="vertical",halign="center",bgimage="panels/square.png",bgcolor="#101217ff",hpad=12,vpad=12,
   children={label("SessionLab · музыка",264,23,"#9085FF"),label("Плейлисты и плеер в отдельном окне",264,14,"#A0A6B2"),
-   button("Открыть плеер",260,openWindow,true)}}
+   button("Открыть плеер",260,openWindow,true),button("Оформление",260,sltheme.open)}}
 end}
 -- End.

@@ -1,6 +1,7 @@
 -- SessionLab room / initiative. Personal token only. ASCII installable file is generated.
 local URL="https://sessionlab.up.railway.app"
 local TOKEN="PASTE_PERSONAL_SHEET_TOKEN_HERE"
+-- @include SessionLabTheme_Source.lua
 -- @include SessionLabConnection_Source.lua
 local INTERVAL=5
 local old=rawget(_G,"SessionLabRoomRuntime")
@@ -546,7 +547,7 @@ buildWindow=function()
   buttons[#buttons+1]=gap()
  end
  buttons[#buttons+1]=button("Закрыть",closeWidth,closeWindow)
- local top={label("SESSIONLAB · "..(compact and "ИНИЦИАТИВА" or "КОМНАТА"),inner,11,"#9085FF"),S.title,S.round,row(buttons,inner)}
+ local top={label("SESSIONLAB · "..(compact and "ИНИЦИАТИВА" or "КОМНАТА"),inner,11,"#9085FF"),S.title,S.round,row(buttons,inner),button("Оформление",inner,sltheme.open)}
  if not compact then
   if S.data then top[#top+1]=label((S.data.campaign_name or "").." · "..(S.data.session and S.data.session.name or "Нет активной сессии"),W,13,"#A0A6B2") end
   local nav={button("За столом",132,function() S.tab="table" S.setup=false buildWindow() end,S.tab=="table"),gap(),button("Инициатива",132,function() S.tab="initiative" S.setup=false buildWindow() end,S.tab=="initiative")}
