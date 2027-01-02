@@ -1,5 +1,5 @@
-import { useState, useEffect, type CSSProperties } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useState, useEffect } from "react";
+import { motion } from "motion/react";
 import {
   Sparkles,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Check,
   Send,
   ArrowLeftRight,
+  RotateCcw,
 } from "lucide-react";
 import { useApp, useData, useAction } from "../app";
 import {
@@ -26,6 +27,7 @@ import {
   categoryLabel,
 } from "../components/ui";
 import type { Json } from "../api/client";
+import { EffectDropScene, EFFECT_DROP_MS } from "../features/effects/EffectDropScene";
 export default function Effects() {
   const a = useApp();
   const [tab, setTab] = useState("active"),
@@ -279,6 +281,7 @@ export default function Effects() {
         ))}
       {revealed && (
         <Reveal
+          key={revealed.id}
           roll={revealed}
           close={closeReveal}
           choose={(index) =>
@@ -430,7 +433,7 @@ function EffectDetails({ effect: s }: { effect: Json }) {
     </div>
   );
 }
-function Reveal({
+export function Reveal({
   roll,
   close,
   choose,
@@ -442,36 +445,37 @@ function Reveal({
   busy: boolean;
 }) {
   const a = useApp();
-  const system = useReducedMotion();
-  const [ready, setReady] = useState(a.reduced || !!system);
+  const [system, setSystem] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
-    const t = setTimeout(() => setReady(true), 2200);
-    return () => clearTimeout(t);
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = (event: MediaQueryListEvent) => setSystem(event.matches);
+    media.addEventListener('change', update);
+    setSystem(media.matches);
+    return () => media.removeEventListener('change', update);
   }, []);
+  const reduced = a.reduced || system;
+  const [ready, setReady] = useState(reduced);
+  useEffect(() => {
+    if (reduced) { setReady(true); return; }
+    if (ready) return;
+    const t = setTimeout(() => setReady(true), EFFECT_DROP_MS);
+    return () => clearTimeout(t);
+  }, [ready, reduced]);
+  const showResult = ready || reduced;
   return (
     <Modal
-      title={ready ? "Ваша новая возможность" : "Случай уже сделал выбор…"}
+      title={showResult ? "Ваша новая возможность" : "Раскрываем карточку эффекта"}
       onClose={close}
       wide
     >
-      <div className="reveal-scene">
-        {!ready ? (
+      <div className="effect-reveal-body">
+        {!showResult ? (
           <>
-            <motion.div
-              className="reveal-back"
-              animate={{
-                rotateY: [0, 180, 360, 720],
-                x: [-30, 30, -15, 0],
-                rotate: [-6, 6, -3, 0],
-              }}
-              transition={{ duration: 2.2, ease: [0.1, 0.65, 0.15, 1] }}
-            >
-              <Sparkles size={55} />
-              <strong>SESSIONLAB</strong>
-            </motion.div>
-            <Button variant="ghost" onClick={() => setReady(true)}>
-              Пропустить анимацию
-            </Button>
+            <EffectDropScene effect={roll.status === "rolled" ? undefined : roll.snapshot} choiceCount={roll.choices?.length || 0}/>
+            <div className="effect-drop-controls">
+              <p role="status">Результат сохранён. Сейчас карточка раскроется.</p>
+              <Button variant="secondary" onClick={() => setReady(true)}>Пропустить анимацию</Button>
+            </div>
           </>
         ) : roll.status === "rolled" ? (
           <div className="choice-grid">
@@ -489,23 +493,9 @@ function Reveal({
         ) : (
           <motion.div
             className="reveal-result"
-            style={
-              {
-                "--reveal-color": roll.snapshot.color || "#695CF5",
-                "--reveal-glow":
-                  (
-                    {
-                      common: "9%",
-                      uncommon: "13%",
-                      rare: "18%",
-                      epic: "25%",
-                      special: "30%",
-                    } as Record<string, string>
-                  )[roll.snapshot.rarity] || "12%",
-              } as CSSProperties
-            }
-            initial={{ rotateY: -80, opacity: 0 }}
-            animate={{ rotateY: 0, opacity: 1 }}
+            initial={{ opacity: reduced ? 1 : 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: .18 }}
           >
             <span
               className={`feature-icon ${roll.snapshot.category === "paradox" ? "green" : roll.snapshot.category === "complication" ? "rose" : "purple"}`}
@@ -522,6 +512,7 @@ function Reveal({
               <Check size={17} />
               Продолжить историю
             </Button>
+            {!reduced && <Button variant="ghost" className="full" onClick={() => setReady(false)}><RotateCcw size={16}/>Повторить анимацию</Button>}
           </motion.div>
         )}
       </div>

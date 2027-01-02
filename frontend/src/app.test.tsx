@@ -172,6 +172,12 @@ function mockTransport() {
           content_stats: [],
         };
       else if (url.startsWith("/exchanges/")) data = [];
+      else if (url.startsWith('/sessions/1/effects/roll/')) data = {
+        id: 42, status: 'active', choices: [], snapshot: {
+          title: 'Ключ проводника', category: 'gift', rarity: 'common',
+          description: 'Один раз перебросьте проверку выживания.', duration: 'До конца сессии', use_limit: 1,
+        },
+      };
       if (init?.method && init.method !== "GET")
         mutation = {
           url,
@@ -259,6 +265,17 @@ describe("Connected routes", () => {
     expect(
       screen.getByRole("button", { name: "Открыть мою карточку" }),
     ).toBeEnabled();
+  });
+  it("reveals the server-confirmed effect with only one draw request", async () => {
+    mount('/effects');
+    const open = await screen.findByRole('button', { name: 'Открыть мою карточку' });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Ключ проводника' })).toBeVisible());
+    expect(screen.getByText('Сохранено · карточка #42')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Продолжить историю' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(vi.mocked(globalThis.fetch).mock.calls.filter(([input, init]) => String(input).includes('/effects/roll/') && init?.method === 'POST')).toHaveLength(1);
   });
   it("switches theme from the header and saves it to the profile", async () => {
     mount("/");
