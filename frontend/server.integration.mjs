@@ -17,6 +17,7 @@ test('production frontend serves SPA and forwards session, CSRF, POST and event 
   mkdirSync(join(dist, 'assets'));
   writeFileSync(join(dist, 'index.html'), '<h1>SessionLab</h1>');
   writeFileSync(join(dist, 'assets', 'bundle.js'), 'export {}');
+  writeFileSync(join(dist, 'assets', 'dice.glb'), Buffer.from('glTF'));
   const backend = http.createServer(async (req, res) => {
     if (req.url === '/api/stream/') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
@@ -37,6 +38,9 @@ test('production frontend serves SPA and forwards session, CSRF, POST and event 
     assert.match(await page.text(), /SessionLab/);
     const asset = await fetch(origin + '/assets/bundle.js');
     assert.match(asset.headers.get('cache-control'), /immutable/);
+    const model=await fetch(origin+'/assets/dice.glb?v=model-hash');
+    assert.equal(model.headers.get('content-type'),'model/gltf-binary');
+    assert.equal(await model.text(),'glTF');
     assert.equal((await fetch(origin + '/missing.js')).status, 404);
     const action = await fetch(origin + '/api/room/initiative/?campaign=1', { method: 'POST', headers: { 'X-CSRFToken': 'xyz', Cookie: 'sessionid=abc' }, body: '{"action":"reset"}' });
     assert.equal(action.status, 200);

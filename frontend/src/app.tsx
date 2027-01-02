@@ -56,6 +56,7 @@ import Dashboard from "./pages/Dashboard";
 import { useRoomSync } from "./features/room/useRoomSync";
 import SpellCatalog, { SpellDetails } from './features/sheets/SpellCatalog';
 const Room = lazy(() => import("./pages/Room"));
+const DiceEffects = lazy(() => import('./features/room/DiceEffects'));
 const Sheets = lazy(() => import("./pages/Sheets"));
 const Effects = lazy(() => import("./pages/Effects"));
 const Quests = lazy(() => import("./pages/Quests"));
@@ -333,6 +334,7 @@ export default function App() {
           )}
         </Shell>
         <Toast message={toast} clear={clear} />
+        {cid && <Suspense fallback={null}><DiceEffects key={`${cid}:${masterMode}:${ctx.user.id}`}/></Suspense>}
       </MotionConfig>
     </Context.Provider>
   );

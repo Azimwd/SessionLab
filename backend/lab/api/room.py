@@ -250,12 +250,17 @@ class RoomTableVisibility(APIView):
 
 
 class RoomEvents(APIView):
+    @staticmethod
+    def visible_events(request, campaign):
+        qs = RoomEvent.objects.filter(campaign=campaign).select_related('actor', 'character__sheet')
+        if not is_dm(campaign, request.user) or request.query_params.get('view') == 'player':
+            qs = qs.filter(visibility='public')
+        return qs
+
     @extend_schema(responses=EventSerializer(many=True))
     def get(self, request):
         c = campaign_for(request)
-        qs = (
-            RoomEvent.objects.filter(campaign=c).select_related("actor", "character__sheet").order_by("-id")
-        )
+        qs = self.visible_events(request, c).order_by('-id')
         if request.query_params.get("session"):
             try:
                 sid = int(request.query_params["session"])
@@ -267,6 +272,38 @@ class RoomEvents(APIView):
         paginator = PageNumberPagination()
         rows = paginator.paginate_queryset(qs, request)
         return paginator.get_paginated_response(EventSerializer(rows, many=True, context={"user": request.user, "hide_health": not is_dm(c, request.user) or request.query_params.get("view") == "player"}).data)
+
+
+class RoomDiceEvents(RoomEvents):
+    """Cursor feed for visual replay; never replay history on the first connection."""
+    @extend_schema(responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        from .dmhub_cards import animation_dice
+        c = campaign_for(request)
+        qs = self.visible_events(request, c).order_by('id')
+        cursor = request.query_params.get('cursor')
+        if cursor is None:
+            latest = qs.last()
+            return Response({'cursor': latest.id if latest else 0, 'events': [], 'more': False},
+                            headers={'Cache-Control': 'no-store'})
+        try:
+            cursor = int(cursor)
+            if cursor < 0 or cursor > 2**63 - 1:
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ValidationError('Некорректный курсор')
+        rows = list(qs.filter(id__gt=cursor)[:51])
+        context = {'user': request.user, 'hide_health': not is_dm(c, request.user) or request.query_params.get('view') == 'player'}
+        events = []
+        for row in rows[:50]:
+            # Use the same health redaction as the journal before projecting dice.
+            payload = EventSerializer(row, context=context).data['payload']
+            dice = animation_dice(payload) if row.kind in ('roll', 'ability') else []
+            if dice:
+                events.append({'id': row.id, 'actor': row.actor_id, 'session': row.session_id,
+                               'dice': dice, 'title': str(payload.get('label') or payload.get('name') or 'Бросок')[:100]})
+        return Response({'cursor': rows[min(len(rows), 50)-1].id if rows else cursor,
+                         'events': events, 'more': len(rows) > 50}, headers={'Cache-Control': 'no-store'})
 
 
 def change_initiative(c, user, data):

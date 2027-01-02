@@ -1,0 +1,23 @@
+.dice-appearance {position:fixed;right:24px;bottom:20px;z-index:85;font-size:14px;}
+.dice-appearance-panel {position:absolute;right:0;bottom:52px;width:min(340px,calc(100vw - 32px));padding:20px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:3px;display:grid;gap:14px;max-height:calc(100dvh - 110px);overflow:auto;}
+.dice-appearance-panel .section-title {margin:0;}
+.dice-appearance-panel p {font-size:13px;line-height:1.55;margin:0;}
+.dice-appearance-panel small {font-size:12px;}
+.dice-appearance-panel a {text-decoration:underline;text-underline-offset:3px;}
+.dice-appearance-panel button[aria-label], .dice-scene-caption>button {display:grid;place-items:center;width:36px;height:36px;border:0;background:transparent;color:inherit;flex-shrink:0;}
+.dice-check {display:flex;align-items:center;gap:10px;cursor:pointer;line-height:1.5;}
+.dice-check input {width:18px;height:18px;accent-color:var(--accent);}
+.dice-scene {position:fixed;inset:0;pointer-events:none;z-index:80;}
+.dice-scene-canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.dice-face-labels {position:absolute;inset:0;pointer-events:none;}
+.dice-face-labels span {position:absolute;left:0;top:0;padding:2px 5px;font-size:11px;line-height:1.4;background:var(--card);color:var(--text);border:1px solid var(--border);white-space:nowrap;}
+.dice-scene-caption {position:absolute;left:24px;bottom:20px;display:flex;align-items:flex-start;gap:12px;pointer-events:auto;max-width:min(580px,calc(100vw - 155px));padding:14px 12px 14px 16px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:3px;}
+.dice-scene-caption>svg {flex-shrink:0;margin-top:3px;}
+.dice-scene-caption>div {display:grid;gap:4px;min-width:0;}
+.dice-scene-caption strong {font-size:14px;overflow-wrap:anywhere;}
+.dice-scene-caption span,.dice-scene-caption small {font-size:12px;line-height:1.5;overflow-wrap:anywhere;}
+.dice-scene-caption small {max-height:65px;overflow:auto;font-variant-numeric:tabular-nums;}
+@media(max-width:640px) {
+  .dice-appearance {right:12px;bottom:12px;}
+  .dice-scene-caption {left:12px;bottom:68px;max-width:calc(100vw - 24px);}
+}

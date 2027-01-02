@@ -12,7 +12,7 @@ from lab.api.dm import *
 from lab.api.health import health
 from lab.api.scene import SceneTargets, SceneTargetDetail, DamageRequests, ResolveDamage
 from lab.api.sheets import SheetView, SheetResource, AbilitiesView, AbilityDetail, RollView, AbilityUse, SpellCatalogView, SpellCatalogDetail, AddCatalogSpell
-from lab.api.room import RoomView, RoomEvents, RoomTableVisibility, InitiativeView, room_stream
+from lab.api.room import RoomView, RoomEvents, RoomDiceEvents, RoomTableVisibility, InitiativeView, room_stream
 from lab.api.avatars import ProfileAvatar, CharacterAvatar
 from lab.api.dmhub import BridgeSettings, bridge_events
 from lab.api.dmhub_sheets import SheetAccessSettings, SheetBridge, SheetBridgeDetail, SheetBridgeRoll, SheetBridgeUse, SheetBridgeResource
@@ -66,6 +66,7 @@ urlpatterns = [
     path("api/room/", RoomView.as_view()),
     path("api/room/table-visibility/", RoomTableVisibility.as_view()),
     path("api/room/events/", RoomEvents.as_view()),
+    path("api/room/dice-events/", RoomDiceEvents.as_view()),
     path("api/room/rolls/", RollView.as_view()),
     path("api/room/initiative/", InitiativeView.as_view()),
     path("api/campaigns/<int:pk>/stream/", room_stream),

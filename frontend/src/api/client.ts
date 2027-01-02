@@ -76,6 +76,10 @@ export async function request<T = Json>(
     throw new ApiError(explain(payload.error || payload), response.status);
   }
   if (method !== "GET") sessionStorage.removeItem(pendingKey);
+  if (method !== 'GET' && payload.data && ['roll','ability'].includes(payload.data.kind)) {
+    const campaign=new URL(path,'http://sessionlab.invalid').searchParams.get('campaign');
+    window.dispatchEvent(new CustomEvent('sl:roll',{detail:{campaign,event:payload.data}}));
+  }
   return payload.data as T;
 }
 export const list = (path: string) => request<Page>(path);

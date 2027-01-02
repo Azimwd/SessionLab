@@ -3797,6 +3797,78 @@ paths:
           maxLength: 100
         description: Reuse the same key and payload after network failure; a different
           payload is rejected.
+  /api/integrations/dmhub/session-tools/:
+    get:
+      operationId: integrations_dmhub_session_tools_retrieve
+      tags:
+      - integrations
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters: []
+    post:
+      operationId: integrations_dmhub_session_tools_create
+      tags:
+      - integrations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - DMHubPersonalKey: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
   /api/integrations/dmhub/sheet-access/:
     get:
       operationId: integrations_dmhub_sheet_access_retrieve
@@ -4624,6 +4696,38 @@ paths:
         schema:
           type: integer
         description: Campaign ID, membership checked server-side.
+  /api/room/dice-events/:
+    get:
+      operationId: room_dice_events_retrieve
+      description: Cursor feed for visual replay; never replay history on the first
+        connection.
+      tags:
+      - room
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
   /api/room/events/:
     get:
       operationId: room_events_list
@@ -5302,6 +5406,94 @@ paths:
                   error:
                     nullable: true
           description: ''
+  /api/session-tools/:
+    get:
+      operationId: session_tools_retrieve
+      tags:
+      - session-tools
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+    post:
+      operationId: session_tools_create
+      tags:
+      - session-tools
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - SessionCookie: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - error
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: {}
+                  error:
+                    nullable: true
+          description: ''
+      parameters:
+      - in: query
+        name: campaign
+        required: true
+        schema:
+          type: integer
+        description: Campaign ID, membership checked server-side.
+      - in: header
+        name: X-CSRFToken
+        required: true
+        schema:
+          type: string
+        description: Masked token from GET /api/auth/csrf/.
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+        description: Reuse the same key and payload after network failure; a different
+          payload is rejected.
   /api/sessions/{id}/:
     patch:
       operationId: sessions_partial_update
@@ -6893,6 +7085,10 @@ components:
     PatchedSheetUpdateRequestRequest:
       type: object
       properties:
+        hp_private:
+          type: boolean
+          description: Only the player character owner may hide health from all other
+            users, including the master.
         version:
           type: integer
           minimum: 1
@@ -6947,6 +7143,7 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        condition_durations: {}
         death_failures:
           type: integer
           maximum: 9223372036854775807
@@ -7221,6 +7418,16 @@ components:
           type: object
           additionalProperties: {}
           readOnly: true
+        hp_private:
+          type: boolean
+          description: Only the player character owner may hide health from all other
+            users, including the master.
+        hp_hidden:
+          type: boolean
+          readOnly: true
+        can_manage_hp_privacy:
+          type: boolean
+          readOnly: true
         version:
           type: integer
           readOnly: true
@@ -7273,6 +7480,10 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+        condition_durations: {}
+        concentration_pending:
+          type: boolean
+          readOnly: true
         death_failures:
           type: integer
           maximum: 9223372036854775807
@@ -7291,9 +7502,12 @@ components:
           type: integer
           readOnly: true
       required:
+      - can_manage_hp_privacy
       - character
       - combat_turn
       - computed
+      - concentration_pending
+      - hp_hidden
       - id
       - version
     StatusEnum:
