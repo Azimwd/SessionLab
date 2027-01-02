@@ -27,7 +27,8 @@ import {
   categoryLabel,
 } from "../components/ui";
 import type { Json } from "../api/client";
-import { EffectDropScene, EFFECT_DROP_MS } from "../features/effects/EffectDropScene";
+import { EffectDropScene } from "../features/effects/EffectDropScene";
+import { EFFECT_DROP_MS } from "../features/effects/effect-drop-choreography";
 export default function Effects() {
   const a = useApp();
   const [tab, setTab] = useState("active"),

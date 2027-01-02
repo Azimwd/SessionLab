@@ -1,21 +1,10 @@
 import { motion } from 'motion/react';
+import type { CSSProperties } from 'react';
 import { Compass, Feather, Hexagon, ShieldAlert, Sparkles } from 'lucide-react';
 import type { Json } from '../../api/client';
 import { categoryLabel } from '../../components/ui';
 import './effect-drop.css';
-
-export const EFFECT_DROP_MS = 4200;
-
-const flights = [
-  { left: 8, drift: 35, depth: -190, tilt: 36, turn: -110, delay: 0, size: .61 },
-  { left: 27, drift: -26, depth: -270, tilt: -25, turn: 145, delay: .16, size: .51 },
-  { left: 73, drift: 29, depth: -230, tilt: 52, turn: -150, delay: .04, size: .57 },
-  { left: 91, drift: -40, depth: -140, tilt: -32, turn: 100, delay: .29, size: .7 },
-  { left: 42, drift: -65, depth: -350, tilt: 16, turn: 165, delay: .34, size: .46 },
-  { left: 58, drift: 70, depth: -310, tilt: -48, turn: -130, delay: .12, size: .48 },
-  { left: 3, drift: -22, depth: 85, tilt: 64, turn: 125, delay: .48, size: .83 },
-  { left: 97, drift: 26, depth: 110, tilt: -58, turn: -105, delay: .62, size: .85 },
-];
+import { EFFECT_DROP_MS, SHOT_TIMES, cameraShot, chosenCardShot, flock, flyBys } from './effect-drop-choreography';
 
 function CardBack() {
   return <div className="drop-card-back">
@@ -26,45 +15,78 @@ function CardBack() {
   </div>;
 }
 
+function ScenicCard({ kind, duration, delay = 0 }: { kind: number; duration: number; delay?: number }) {
+  const category = ['gift', 'complication', 'paradox'][kind % 3];
+  const Icon = category === 'complication' ? ShieldAlert : category === 'paradox' ? Compass : Feather;
+  // Keep opacity on each flat face: an opacity group on the rotating wrapper
+  // flattens CSS 3D and makes the two sides bleed through each other.
+  const fade = { initial: { opacity: 0 }, animate: { opacity: [0, 1, 1, 0] }, transition: { duration, delay, times: [0, .06, .88, 1], ease: 'linear' as const } };
+  return <>
+    <motion.div className="drop-card-scenic drop-card-surface" data-category={category} {...fade}>
+      <span className="drop-card-edition">{categoryLabel[category]}</span>
+      <span className="drop-card-seal"><Hexagon/><Icon/></span>
+      <strong>Эффекты<br/>D&D</strong>
+      <span className="drop-card-wordmark">SessionLab</span>
+    </motion.div>
+    <motion.div className="effect-drop-reverse drop-card-surface" {...fade}><CardBack/></motion.div>
+  </>;
+}
+
 export function EffectDropScene({ effect, choiceCount }: { effect?: Json; choiceCount: number }) {
   const category = effect?.category || 'gift';
   const Icon = category === 'complication' ? ShieldAlert : category === 'paradox' ? Compass : Feather;
+  const duration = EFFECT_DROP_MS / 1000;
   return <div className="effect-drop-stage" aria-hidden="true">
-    <div className="effect-drop-floor"/>
-    <div className="effect-drop-light"/>
+    <motion.div className="effect-drop-floor"
+      initial={{ opacity: 0, scale: 1.2, rotate: -16 }}
+      animate={{ opacity: [0, 0, .25, .85, 1, 1], scale: [1.2, 1.2, 1.32, 1.5, 1.7, 2.05], rotate: [-16, -16, -13, -9, -4, 0] }}
+      transition={{ duration, times: [0, .38, .52, .65, .84, 1], ease: 'easeInOut' }}/>
+    <motion.div className="effect-drop-light"
+      animate={{ x: ['-12%', '15%', '-10%', '8%', '0%'], y: ['6%', '-7%', '4%', '-4%', '0%'], opacity: [.35, .8, .45, .9, .65] }}
+      transition={{ duration, times: [0, .23, .46, .7, 1], ease: 'easeInOut' }}/>
     <motion.div className="effect-drop-shadow"
       style={{ rotateX: 70 }}
-      initial={{ opacity: 0, scale: .2 }} animate={{ opacity: [0, .12, .65, .55], scale: [.2, .4, 1.04, .95] }}
-      transition={{ duration: 3.45, times: [0, .45, .8, 1], ease: 'easeOut' }}/>
+      initial={{ opacity: 0, scale: .15 }} animate={{ opacity: [0, 0, .08, .65, .45, .35], scale: [.15, .15, .5, 1.08, .96, 1] }}
+      transition={{ duration, times: [0, .58, .7, .79, .84, 1], ease: 'easeOut' }}/>
     <motion.div className="effect-drop-camera"
-      initial={{ rotateX: 0, scale: 1 }}
-      animate={{ rotateX: [0, 0, -50], scale: [1, 1, 1.12] }}
-      transition={{ duration: EFFECT_DROP_MS / 1000, times: [0, .72, 1], ease: 'easeInOut' }}>
-      {flights.map((flight, i) => <motion.div key={i} className="effect-drop-ambient"
-        style={{ left: `${flight.left}%`, z: flight.depth, scale: flight.size }}
-        initial={{ y: -190, x: 0, rotateX: 70, rotateY: flight.turn, rotateZ: flight.tilt, opacity: .3 }}
-        animate={{ y: [-190, -20, 440], x: [0, flight.drift / 2, flight.drift],
-          rotateX: [70, -45, 90], rotateY: [flight.turn, flight.turn + 95, flight.turn + 190],
-          rotateZ: [flight.tilt, -flight.tilt / 2, -flight.tilt], opacity: [.3, .7, 0] }}
-        transition={{ duration: 3.15, delay: flight.delay, times: [0, .48, 1], ease: 'easeIn' }}>
-        <CardBack/>
+      initial={{ x: cameraShot.x[0], y: cameraShot.y[0], z: cameraShot.z[0], rotateX: cameraShot.rotateX[0], rotateY: cameraShot.rotateY[0], rotateZ: cameraShot.rotateZ[0], scale: cameraShot.scale[0] }}
+      animate={cameraShot}
+      transition={{ duration, times: SHOT_TIMES, ease: 'easeInOut' }}>
+      {flock.map((flight, i) => <motion.div key={i} className="effect-drop-ambient"
+        style={{ left: `${flight.left}%`, '--drop-blur': `${flight.blur}px` } as CSSProperties}
+        initial={{ y: flight.height, x: 0, z: flight.depth, scale: flight.size, rotateX: flight.tilt, rotateY: flight.turn, rotateZ: flight.tilt / 2 }}
+        animate={{ y: [flight.height, flight.height + 90, flight.height - 55, flight.height + 130, 560],
+          x: [0, flight.drift, -flight.drift / 2, flight.drift * 1.3, flight.drift],
+          z: [flight.depth, flight.depth + 150, flight.depth + 330, flight.depth + 120, flight.depth - 80],
+          rotateX: [flight.tilt, flight.tilt + 90, flight.tilt - 120, flight.tilt + 140, flight.tilt + 200],
+          rotateY: [flight.turn, flight.turn + 180, flight.turn + 340, flight.turn + 560, flight.turn + 680],
+          rotateZ: [flight.tilt / 2, flight.tilt - 95, flight.tilt + 150, flight.tilt + 250, flight.tilt + 310] }}
+        transition={{ duration: duration * (.74 - flight.delay), delay: duration * flight.delay, times: [0, .28, .5, .75, 1], ease: 'linear' }}>
+        <ScenicCard kind={i} duration={duration * (.74 - flight.delay)} delay={duration * flight.delay}/>
+      </motion.div>)}
+      {flyBys.map((flight, i) => <motion.div key={`near-${i}`} className="effect-drop-flyby"
+        initial={{ x: flight.x[0], y: flight.y[0], z: 40, rotateX: -35, rotateY: flight.turn, rotateZ: flight.tilt }}
+        animate={{ x: flight.x, y: flight.y, z: [40, 300, 480],
+          rotateX: [-35, 28, 96], rotateY: [flight.turn, flight.turn + 150, flight.turn + 300],
+          rotateZ: [flight.tilt, -flight.tilt, flight.tilt * 2] }}
+        transition={{ duration: duration * .23, delay: duration * flight.delay, times: [0, .45, 1], ease: 'easeInOut' }}>
+        <ScenicCard kind={flight.kind} duration={duration * .23} delay={duration * flight.delay}/>
       </motion.div>)}
       <motion.div className="effect-drop-winner" data-category={category}
-        initial={{ x: '28%', y: '-155%', z: 240, rotateX: 38, rotateY: -210, rotateZ: -28, scale: .65, opacity: 0 }}
-        animate={{ x: ['28%', '14%', '-3%', '0%', '0%', '0%'],
-          y: ['-155%', '-73%', '18%', '9%', '13%', '13%'], z: [240, 150, 0, 18, 0, 0],
-          rotateX: [38, 20, 73, 62, 70, 70], rotateY: [-210, -150, -12, 5, 0, 0],
-          rotateZ: [-28, -15, 8, -2, 1, 1], scale: [.65, .82, 1, 1, 1, 1], opacity: [0, 1, 1, 1, 1, 1] }}
-        transition={{ duration: EFFECT_DROP_MS / 1000, times: [0, .35, .66, .74, .82, 1], ease: ['easeIn', 'easeIn', 'easeOut', 'easeOut', 'easeInOut'] }}>
+        initial={{ x: chosenCardShot.x[0], y: chosenCardShot.y[0], z: chosenCardShot.z[0], rotateX: chosenCardShot.rotateX[0], rotateY: chosenCardShot.rotateY[0], rotateZ: chosenCardShot.rotateZ[0], scale: chosenCardShot.scale[0] }}
+        animate={chosenCardShot}
+        transition={{ duration, times: SHOT_TIMES, ease: 'easeInOut' }}>
         <div className="effect-drop-face">
           <div className="drop-face-top"><span>{effect ? categoryLabel[category] || 'Эффект' : 'Особый выбор'}</span><Hexagon size={15}/></div>
           <div className="drop-face-emblem"><Hexagon/><Icon/></div>
           <h3>{effect?.title || 'Три пути истории'}</h3>
           <p>{effect?.summary || effect?.description || `Выберите одну из ${choiceCount} сохранённых карточек.`}</p>
           <div className="drop-face-bottom"><span>{effect?.duration || 'На эту сессию'}</span><span>D&D</span></div>
+          <motion.div className="drop-face-sheen" animate={{ x: ['-140%', '20%', '130%', '-50%', '60%', '160%'], opacity: [.04, .2, .06, .18, .1, .06] }} transition={{ duration, times: [0, .24, .43, .65, .84, 1], ease: 'easeInOut' }}/>
         </div>
         <div className="effect-drop-reverse"><CardBack/></div>
       </motion.div>
     </motion.div>
+    <div className="effect-drop-vignette"/>
   </div>;
 }

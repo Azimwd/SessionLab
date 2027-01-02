@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Reveal } from '../../pages/Effects';
-import { EFFECT_DROP_MS } from './EffectDropScene';
+import { EFFECT_DROP_MS } from './effect-drop-choreography';
 
 const preferences = vi.hoisted(() => ({ profile: false, system: false }));
 const mediaListeners = new Set<(event: { matches: boolean }) => void>();
@@ -33,11 +33,15 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('D&D effect card drop', () => {
   it('animates the confirmed card, then exposes its full mechanic once', () => {
+    expect(EFFECT_DROP_MS).toBe(10_000);
     const { container } = render(<Reveal roll={roll} close={vi.fn()} choose={vi.fn()} busy={false}/>);
     expect(container.ownerDocument.querySelector('.effect-drop-face')).toHaveTextContent(effect.title);
     expect(screen.queryByRole('heading', { name: effect.title })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Пропустить анимацию' })).toBeEnabled();
-    act(() => vi.advanceTimersByTime(EFFECT_DROP_MS - 1));
+    act(() => vi.advanceTimersByTime(4200));
+    expect(document.querySelector('.effect-drop-stage')).not.toBeNull();
+    expect(screen.queryByRole('heading', { name: effect.title })).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(EFFECT_DROP_MS - 4201));
     expect(screen.queryByRole('heading', { name: effect.title })).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByRole('heading', { name: effect.title })).toBeVisible();
